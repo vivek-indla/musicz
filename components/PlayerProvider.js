@@ -32,6 +32,7 @@ export default function PlayerProvider({ children }) {
   const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0), sleepRef = useRef({ t: null, f: null });
   const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null });
   const [time, setTime] = useState(0);
+  const [toast, setToast] = useState(""); const toastT = useRef(null);
   const upd = (p) => setS((o) => ({ ...o, ...p }));
   const stateRef = useRef(s); stateRef.current = s;
 
@@ -62,7 +63,7 @@ export default function PlayerProvider({ children }) {
     try {
       const qs = new URLSearchParams({ artist: track.artist || "", release: track.release_id || "", album_id: track.album_id || "", favs: favs.join("|") });
       const d = await (await fetch(`/api/related?${qs}`)).json();
-      if (stateRef.current.currentTrack?.track_id === track.track_id) upd({ queue: [track, ...dedupe([...(d.tracks || []), ...local].filter((t) => t.track_id !== track.track_id))] });
+      if (stateRef.current.currentTrack?.track_id === track.track_id) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...dedupe([...(d.tracks || []), ...local].filter((t) => t.track_id !== track.track_id))] }));
     } catch {}
     if (stateRef.current.currentTrack?.track_id === track.track_id) upd({ queueLoading: false });
   };
@@ -90,6 +91,19 @@ export default function PlayerProvider({ children }) {
     const ms = Math.min(480, Math.max(1, Number(opt))) * 60000;
     upd({ sleep: { mode: "time", endsAt: Date.now() + ms } });
     sleepRef.current.t = setTimeout(fireSleep, ms);
+  };
+
+  const notify = (m) => { setToast(m); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(""), 2200); };
+  // "Play next" goes right after the current song; "Add to queue" goes after songs you already queued, before the automatic ones
+  const playNext = (track) => {
+    if (!stateRef.current.currentTrack) { play(track); return; }
+    setS((o) => { const i = o.queueIndex, item = { ...track, reason: "Play next", userQueued: true }; return { ...o, queue: [...o.queue.slice(0, i + 1), item, ...o.queue.slice(i + 1)] }; });
+    notify("Playing next");
+  };
+  const addToQueue = (track) => {
+    if (!stateRef.current.currentTrack) { play(track); return; }
+    setS((o) => { let j = o.queueIndex + 1; while (j < o.queue.length && o.queue[j].userQueued) j++; const item = { ...track, reason: "Added by you", userQueued: true }; return { ...o, queue: [...o.queue.slice(0, j), item, ...o.queue.slice(j)] }; });
+    notify("Added to queue");
   };
 
   useEffect(() => {
@@ -122,12 +136,13 @@ export default function PlayerProvider({ children }) {
       window.removeEventListener("favs-changed", resetFavs); sub?.subscription?.unsubscribe(); };
   }, []);
 
-  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep }), []);
+  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify }), []);
   const value = useMemo(() => ({ ...s, ...actions }), [s]);
   return (
     <ActCtx.Provider value={actions}><IdCtx.Provider value={s.currentTrack?.track_id || null}><TimeCtx.Provider value={time}><Ctx.Provider value={value}>
       {children}
       <div ref={wrapRef} style={{ position: "fixed", width: 1, height: 1, opacity: 0, top: -9999 }} aria-hidden="true" />
+      {toast && <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-40 md:bottom-28 z-[80] bg-fg text-bg px-4 py-2 rounded-full text-sm font-medium border-2 border-line">{toast}</div>}
     </Ctx.Provider></TimeCtx.Provider></IdCtx.Provider></ActCtx.Provider>
   );
 }

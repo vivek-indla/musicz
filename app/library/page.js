@@ -45,7 +45,7 @@ export default function Library() {
           {liked?.length === 0 && <p className="text-mute py-4">💜 Tap the heart on any song to save it here.</p>}
           <h2 className="text-xl font-black mt-10 mb-3">Playlists</h2>
           <div className="flex gap-2 mb-4"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="New playlist name" className="flex-1 rounded-xl bg-card p-3 border-2 border-line" /><button onClick={create} className="bg-accent text-white rounded-xl px-4 border-2 border-line">Create</button></div>
-          <div className="grid gap-3 md:grid-cols-2">{pls.map((p) => <PlaylistCard key={p.id} name={p.name} count={p.playlist_tracks?.[0]?.count || 0} onDelete={() => del(p.id)} />)}</div>
+          <div className="grid gap-3 md:grid-cols-2">{pls.map((p) => <PlaylistCard key={p.id} id={p.id} name={p.name} count={p.playlist_tracks?.[0]?.count || 0} onDelete={() => del(p.id)} />)}</div>
         </>
       )}
       {albums.length > 0 && <Shelf title="Albums you've played">{albums.map((a) => <AlbumCard key={a.album_id} album={a} />)}</Shelf>}

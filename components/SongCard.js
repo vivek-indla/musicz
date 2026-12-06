@@ -3,6 +3,7 @@ import { memo } from "react";
 import Link from "next/link";
 import { useActions, useCurrentId } from "./PlayerProvider";
 import Cover from "./Cover";
+import SongMenu from "./SongMenu";
 import { Play, Heart } from "./icons";
 import { fmt, moodInfo } from "@/lib/moods";
 function SongCard({ track, queue, index = 0, liked, onLike, smart = true }) {
@@ -22,6 +23,7 @@ function SongCard({ track, queue, index = 0, liked, onLike, smart = true }) {
     </div>
     {track.duration > 0 && <span className="text-xs text-mute">{fmt(track.duration)}</span>}
     {onLike && <button onClick={() => onLike(track)} aria-label="Like"><Heart on={liked} /></button>}
+    <SongMenu track={track} className="opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" />
   </div>;
 }
 export default memo(SongCard);
