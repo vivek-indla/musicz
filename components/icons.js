@@ -13,3 +13,4 @@ export const List=()=><I d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
 export const Clock=()=><I d="M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>;
 export const ChevronDown=()=><I d="M6 9l6 6 6-6"/>;
 export const Volume=()=><I d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7"/>;
+export const Moon=()=><I d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>;

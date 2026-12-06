@@ -4,6 +4,7 @@ import { usePlayer, useTime } from "./PlayerProvider";
 import MoodArc from "./MoodArc";
 import Cover from "./Cover";
 import NowPlaying from "./NowPlaying";
+import SleepTimer from "./SleepTimer";
 import { SkipBack, SkipForward, Play, Pause, ChevronDown, Volume } from "./icons";
 export default function Player() {
   const p = usePlayer(), time = useTime(), t = p.currentTrack;
@@ -21,6 +22,7 @@ export default function Player() {
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-line overflow-hidden shrink-0 bg-soft">{t && <Cover key={t.track_id} track={t} />}</div>
             <div className="min-w-0"><p className="truncate font-medium text-sm sm:text-base">{t?.name || "Nothing playing"}</p><p className="truncate text-xs sm:text-sm text-mute">{t?.artist || "Pick a song"}</p></div>
           </button>
+          <SleepTimer />
           <div className="flex items-center gap-2 sm:gap-4">
             <button aria-label="Previous" onClick={p.prev} className="hidden xs:block sm:block"><SkipBack /></button>
             <button aria-label={p.isPlaying ? "Pause" : "Play"} onClick={p.toggle} className={`w-11 h-11 rounded-full bg-accent text-white flex items-center justify-center border-2 border-line ${p.isPlaying ? "pulse-ring" : ""}`}>{p.isPlaying ? <Pause /> : <Play />}</button>

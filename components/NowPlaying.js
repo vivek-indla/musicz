@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { usePlayer, useTime } from "./PlayerProvider";
 import Cover from "./Cover";
 import LyricsView from "./LyricsView";
+import SleepTimer from "./SleepTimer";
 import { SkipBack, SkipForward, Play, Pause, ChevronDown, Volume } from "./icons";
 const ft = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 export default function NowPlaying({ open, onClose }) {
@@ -39,6 +40,7 @@ export default function NowPlaying({ open, onClose }) {
                 <button onClick={p.prev} aria-label="Previous"><SkipBack /></button>
                 <button onClick={p.toggle} aria-label={p.isPlaying ? "Pause" : "Play"} className={`w-16 h-16 rounded-full bg-accent text-white flex items-center justify-center border-2 border-line ${p.isPlaying ? "pulse-ring" : ""}`}>{p.isPlaying ? <Pause /> : <Play />}</button>
                 <button onClick={p.next} aria-label="Next"><SkipForward /></button>
+                <SleepTimer />
               </div>
               <div className="hidden md:flex items-center gap-2 mt-4"><Volume /><input type="range" min="0" max="100" value={p.volume} onChange={(e) => p.setVolume(+e.target.value)} className="w-40 accent-accent" aria-label="Volume" /></div>
             </div>

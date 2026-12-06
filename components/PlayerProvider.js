@@ -29,8 +29,8 @@ async function resolveId(track) {
 }
 
 export default function PlayerProvider({ children }) {
-  const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0);
-  const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0 });
+  const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0), sleepRef = useRef({ t: null, f: null });
+  const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null });
   const [time, setTime] = useState(0);
   const upd = (p) => setS((o) => ({ ...o, ...p }));
   const stateRef = useRef(s); stateRef.current = s;
@@ -74,13 +74,30 @@ export default function PlayerProvider({ children }) {
   const toggle = () => { const pl = yt.current; if (!ready.current || typeof pl?.playVideo !== "function") return; stateRef.current.isPlaying ? pl.pauseVideo() : pl.playVideo(); };
   const seek = (t) => { yt.current?.seekTo?.(t, true); setTime(t); };
   const setVolume = (v) => { yt.current?.setVolume?.(v); upd({ volume: v }); };
+  // Sleep timer: minutes, or "track" = stop when the current song ends
+  const stopSleep = () => { clearTimeout(sleepRef.current.t); clearInterval(sleepRef.current.f); };
+  const fireSleep = () => {
+    const pl = yt.current, start = stateRef.current.volume;
+    const finish = () => { pl?.pauseVideo?.(); pl?.setVolume?.(start); upd({ isPlaying: false, sleep: null }); };
+    if (!pl || document.hidden) return finish();
+    let step = 0; // fade the volume out over 8 seconds, then pause
+    sleepRef.current.f = setInterval(() => { step++; pl.setVolume?.(Math.max(0, Math.round(start * (1 - step / 16)))); if (step >= 16) { clearInterval(sleepRef.current.f); finish(); } }, 500);
+  };
+  const setSleep = (opt) => {
+    stopSleep();
+    if (!opt) return upd({ sleep: null });
+    if (opt === "track") return upd({ sleep: { mode: "track" } });
+    const ms = Math.min(480, Math.max(1, Number(opt))) * 60000;
+    upd({ sleep: { mode: "time", endsAt: Date.now() + ms } });
+    sleepRef.current.t = setTimeout(fireSleep, ms);
+  };
 
   useEffect(() => {
     let cancelled = false, player = null;
     const resetFavs = () => { favsRef.current = null; };
     window.addEventListener("favs-changed", resetFavs);
     const { data: sub } = supabase.auth.onAuthStateChange(resetFavs);
-    const atEnd = () => { const q = stateRef.current; if (q.queueIndex + 1 >= q.queue.length) upd({ isPlaying: false, finished: Date.now() }); else next(); };
+    const atEnd = () => { const q = stateRef.current; if (q.sleep?.mode === "track") { upd({ isPlaying: false, sleep: null }); return; } if (q.queueIndex + 1 >= q.queue.length) upd({ isPlaying: false, finished: Date.now() }); else next(); };
     const create = () => {
       if (cancelled || !wrapRef.current) return;
       wrapRef.current.innerHTML = "";
@@ -101,11 +118,11 @@ export default function PlayerProvider({ children }) {
       if (!document.getElementById("yt-iframe-api")) { const t = document.createElement("script"); t.id = "yt-iframe-api"; t.src = "https://www.youtube.com/iframe_api"; document.body.appendChild(t); }
     }
     const iv = setInterval(() => { const pl = yt.current; if (ready.current && stateRef.current.isPlaying && typeof pl?.getCurrentTime === "function") setTime(pl.getCurrentTime()); }, 500);
-    return () => { cancelled = true; ready.current = false; yt.current = null; clearInterval(iv); try { player?.destroy?.(); } catch {}
+    return () => { clearTimeout(sleepRef.current.t); clearInterval(sleepRef.current.f); cancelled = true; ready.current = false; yt.current = null; clearInterval(iv); try { player?.destroy?.(); } catch {}
       window.removeEventListener("favs-changed", resetFavs); sub?.subscription?.unsubscribe(); };
   }, []);
 
-  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue }), []);
+  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep }), []);
   const value = useMemo(() => ({ ...s, ...actions }), [s]);
   return (
     <ActCtx.Provider value={actions}><IdCtx.Provider value={s.currentTrack?.track_id || null}><TimeCtx.Provider value={time}><Ctx.Provider value={value}>
