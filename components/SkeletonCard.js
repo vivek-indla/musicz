@@ -1,0 +1,1 @@
+export default function SkeletonCard(){return <div className="glass p-3 flex gap-3 items-center"><div className="skeleton w-16 h-16"/><div className="flex-1 space-y-2"><div className="skeleton h-4 w-3/4"/><div className="skeleton h-3 w-1/2"/></div></div>;}

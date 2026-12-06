@@ -1,0 +1,492 @@
+[
+ {
+  "track_id": "5b004e2b-4285-4904-8b91-134954fd7161",
+  "name": "Kar Gayi Chull",
+  "artist": "Badshah",
+  "mood_tags": [
+   "happy",
+   "energetic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "f3e1d4b9-5e45-492a-9ece-6056b2754bab",
+  "name": "Kala Chashma",
+  "artist": "Badshah",
+  "mood_tags": [
+   "happy",
+   "energetic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "9c49e2de-c9f3-4966-9797-21127d09fa9d",
+  "name": "Chaiyya Chaiyya",
+  "artist": "Sukhwinder Singh",
+  "mood_tags": [
+   "happy",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "dbb0d94b-f88e-4219-a262-e0765865ba85",
+  "name": "Tum Hi Ho",
+  "artist": "Arijit Singh",
+  "mood_tags": [
+   "sad",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "e533e7a0-88fe-4adf-a131-ab288c131e6b",
+  "name": "Channa Mereya",
+  "artist": "Arijit Singh",
+  "mood_tags": [
+   "sad",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "fc6e3011-ad25-436a-a36d-f6fb2498b49f",
+  "name": "Agar Tum Saath Ho",
+  "artist": "Alka Yagnik",
+  "mood_tags": [
+   "sad",
+   "calm"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "2cf46f61-b2dd-49c1-bcb5-607d6fc7e1df",
+  "name": "Kabira",
+  "artist": "Tochi Raina",
+  "mood_tags": [
+   "calm",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "30d5788e-e26f-4037-a51f-a01eadd28535",
+  "name": "Ilahi",
+  "artist": "Arijit Singh",
+  "mood_tags": [
+   "calm",
+   "happy"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "9a0d7b10-14cf-4721-b910-3e504cd71fa8",
+  "name": "Kun Faya Kun",
+  "artist": "A. R. Rahman",
+  "mood_tags": [
+   "calm",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "a7152dd1-43e7-470c-975b-f45dac1274ec",
+  "name": "Jai Ho",
+  "artist": "A. R. Rahman",
+  "mood_tags": [
+   "energetic",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "1be19cc4-4197-4e72-8c11-5a7dae1bef54",
+  "name": "Zinda",
+  "artist": "Siddharth Mahadevan",
+  "mood_tags": [
+   "confident",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "8f018f3d-6234-4d0f-8744-51f14d4a8b08",
+  "name": "Malhari",
+  "artist": "Vishal Dadlani",
+  "mood_tags": [
+   "intense",
+   "angry"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "2087570f-cf1d-49fc-906d-5c049a7ae48b",
+  "name": "Sultan",
+  "artist": "Sukhwinder Singh",
+  "mood_tags": [
+   "intense",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "b8e065c5-4862-42b8-a417-0d5ca25abd01",
+  "name": "Apna Time Aayega",
+  "artist": "Ranveer Singh",
+  "mood_tags": [
+   "confident",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "84abbbf7-3a45-4e81-9bec-fb6e4b6d4f55",
+  "name": "Kabhi Kabhi Aditi",
+  "artist": "Rashid Ali",
+  "mood_tags": [
+   "nostalgic",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "0a132676-2af0-4e54-9890-8d1302447987",
+  "name": "Pehla Nasha",
+  "artist": "Udit Narayan",
+  "mood_tags": [
+   "nostalgic",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "0ce19059-ce3c-4f11-b424-9ba5b09d32d9",
+  "name": "Lag Ja Gale",
+  "artist": "Lata Mangeshkar",
+  "mood_tags": [
+   "nostalgic",
+   "calm"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "36949025-2cf0-4f7b-837a-4cb2aa7536ce",
+  "name": "Bulleya",
+  "artist": "Amit Mishra",
+  "mood_tags": [
+   "sad",
+   "angry"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "13de2911-43f4-431d-8a06-b68ce74b158d",
+  "name": "Ae Dil Hai Mushkil",
+  "artist": "Arijit Singh",
+  "mood_tags": [
+   "sad",
+   "overwhelmed"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "4c79267a-c5c7-4d14-8238-450557d44b4d",
+  "name": "Dil Chahta Hai",
+  "artist": "Shankar Mahadevan",
+  "mood_tags": [
+   "happy",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "a72fbcda-da41-432e-b96a-a930a1ab1b65",
+  "name": "Eye of the Tiger",
+  "artist": "Survivor",
+  "mood_tags": [
+   "energetic",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "0a44e5c8-eec1-4689-8d83-bb39dd1674a6",
+  "name": "Lose Yourself",
+  "artist": "Eminem",
+  "mood_tags": [
+   "intense",
+   "confident"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "84e32a05-292a-47a5-8454-ce9a07e8236d",
+  "name": "Stronger",
+  "artist": "Kanye West",
+  "mood_tags": [
+   "confident",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "3412bbda-0311-4d8b-a09f-d98157c5ea1b",
+  "name": "Uptown Funk",
+  "artist": "Bruno Mars",
+  "mood_tags": [
+   "happy",
+   "energetic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "cdf6d503-aa52-4c79-929d-1bdfcd5e1e59",
+  "name": "Happy",
+  "artist": "Pharrell Williams",
+  "mood_tags": [
+   "happy",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "2968ab97-78a4-4e7d-a40b-b924c2d119fb",
+  "name": "Someone Like You",
+  "artist": "Adele",
+  "mood_tags": [
+   "sad",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "8a04e84b-abfb-43df-b795-0bfa7bd39363",
+  "name": "Fix You",
+  "artist": "Coldplay",
+  "mood_tags": [
+   "sad",
+   "calm"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "da35e786-f28a-4f06-a1bf-2488a7a11641",
+  "name": "Weightless",
+  "artist": "Marconi Union",
+  "mood_tags": [
+   "calm",
+   "overwhelmed"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "f5593a07-9ae2-4f18-97b1-c874b6fe3cae",
+  "name": "Holocene",
+  "artist": "Bon Iver",
+  "mood_tags": [
+   "calm",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "4ce35bf1-0eef-4d5d-b42c-1be22cec9e41",
+  "name": "Mad World",
+  "artist": "Gary Jules",
+  "mood_tags": [
+   "sad",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "acecb359-7dd7-49cf-b4f0-5a65c128bd07",
+  "name": "Break Stuff",
+  "artist": "Limp Bizkit",
+  "mood_tags": [
+   "angry",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "3bbd46d8-fbc8-462d-b6cb-7751751eaf1e",
+  "name": "Killing in the Name",
+  "artist": "Rage Against the Machine",
+  "mood_tags": [
+   "angry",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "0fffe07e-1120-46ec-9f60-ebd9a0dbf513",
+  "name": "Numb",
+  "artist": "Linkin Park",
+  "mood_tags": [
+   "angry",
+   "overwhelmed"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "56d855d0-1b63-4658-8a86-528300b00c6f",
+  "name": "Heathens",
+  "artist": "Twenty One Pilots",
+  "mood_tags": [
+   "overwhelmed",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "2f631a75-b564-487c-a0e0-7301fd1e0833",
+  "name": "Lovely",
+  "artist": "Billie Eilish",
+  "mood_tags": [
+   "overwhelmed",
+   "sad"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "5a695488-d011-40e3-9429-69869309d2ad",
+  "name": "Wake Me Up",
+  "artist": "Avicii",
+  "mood_tags": [
+   "energetic",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "c573d9f6-2182-4d13-b200-c7982e2fbc9d",
+  "name": "Levels",
+  "artist": "Avicii",
+  "mood_tags": [
+   "energetic",
+   "happy"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "ea507622-e825-4aa6-811a-cf905711311b",
+  "name": "Dog Days Are Over",
+  "artist": "Florence + The Machine",
+  "mood_tags": [
+   "energetic",
+   "happy"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "ce182c15-ca82-4308-bd71-d64c72aee594",
+  "name": "Dreams",
+  "artist": "Fleetwood Mac",
+  "mood_tags": [
+   "nostalgic",
+   "calm"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "6b2a5493-a5b4-4d87-99e6-42e2ed867acc",
+  "name": "Bohemian Rhapsody",
+  "artist": "Queen",
+  "mood_tags": [
+   "nostalgic",
+   "intense"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "ac43dfb9-fd15-4125-be81-4828a85963ec",
+  "name": "Don't Stop Me Now",
+  "artist": "Queen",
+  "mood_tags": [
+   "happy",
+   "energetic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "50fc1ee5-22ef-48ba-8b98-9654a2bbbd9b",
+  "name": "Sunflower",
+  "artist": "Post Malone",
+  "mood_tags": [
+   "bored",
+   "happy"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "2d97ab4a-304f-4346-aac9-d9d2670946ff",
+  "name": "Blinding Lights",
+  "artist": "The Weeknd",
+  "mood_tags": [
+   "energetic",
+   "bored"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "c220bfec-14c5-4c28-91f8-32b9f45d0da7",
+  "name": "Believer",
+  "artist": "Imagine Dragons",
+  "mood_tags": [
+   "confident",
+   "angry"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "55c391a7-9be2-4a38-8115-e4ad80def62a",
+  "name": "Thunder",
+  "artist": "Imagine Dragons",
+  "mood_tags": [
+   "confident",
+   "energetic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "ded4e3a7-83b6-44d5-9cac-440daf96b396",
+  "name": "Riptide",
+  "artist": "Vance Joy",
+  "mood_tags": [
+   "bored",
+   "nostalgic"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "6e7d0d1a-7aa0-4739-a0ea-8ffe06a2f6f0",
+  "name": "River Flows in You",
+  "artist": "Yiruma",
+  "mood_tags": [
+   "calm",
+   "overwhelmed"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "67b495d2-9471-4498-92d7-abca62dd81a2",
+  "name": "Intentions",
+  "artist": "Justin Bieber",
+  "mood_tags": [
+   "happy",
+   "calm"
+  ],
+  "youtube_id": ""
+ },
+ {
+  "track_id": "6bcb39fa-d375-48fa-bc91-02c946ac2ecd",
+  "name": "Hall of Fame",
+  "artist": "The Script",
+  "mood_tags": [
+   "confident",
+   "bored"
+  ],
+  "youtube_id": ""
+ }
+]

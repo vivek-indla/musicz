@@ -1,0 +1,15 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{--bg:244 239 230;--fg:17 17 17;--card:255 255 255;--line:17 17 17;--mute:90 90 90;--soft:232 226 214;--accent:226 86 59}
+.dark{--bg:18 18 18;--fg:244 239 230;--card:30 30 30;--line:244 239 230;--mute:168 162 152;--soft:42 42 42;--accent:226 86 59}
+body{background:rgb(var(--bg));color:rgb(var(--fg))}
+.glass{border:2px solid rgb(var(--line));background:rgb(var(--card));border-radius:14px;transition:transform .15s,box-shadow .15s}
+.glass:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 rgb(var(--line))}
+.skeleton{background:rgb(var(--soft));border-radius:12px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.glow{transition:box-shadow .15s}
+.glow:focus-within{box-shadow:4px 4px 0 rgb(var(--accent))}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(226,86,59,.7)}100%{box-shadow:0 0 0 14px rgba(226,86,59,0)}}
+.pulse-ring{animation:ring 1.4s infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@keyframes orb{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.18);opacity:1}}
+@keyframes fall{0%{transform:translateY(-20px) rotate(0);opacity:1}100%{transform:translateY(340px) rotate(360deg);opacity:0}}

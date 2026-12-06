@@ -1,0 +1,15 @@
+const I=({d,...r})=><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...r}><path d={d}/></svg>;
+export const Home=()=><I d="M3 11l9-8 9 8v10a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z"/>;
+export const Search=()=><I d="M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3"/>;
+export const Shuffle=()=><I d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>;
+export const Library=()=><I d="M4 4v16M9 4v16M14 6l5 14"/>;
+export const User=()=><I d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 3a4 4 0 100 8 4 4 0 000-8z"/>;
+export const Play=()=><I d="M6 4l14 8-14 8z" fill="currentColor"/>;
+export const Pause=()=><I d="M7 4v16M17 4v16"/>;
+export const SkipBack=()=><I d="M19 20L9 12l10-8zM5 19V5"/>;
+export const SkipForward=()=><I d="M5 4l10 8-10 8zM19 5v14"/>;
+export const Heart=({on})=><I d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z" fill={on?"#a29bfe":"none"}/>;
+export const List=()=><I d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>;
+export const Clock=()=><I d="M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>;
+export const ChevronDown=()=><I d="M6 9l6 6 6-6"/>;
+export const Volume=()=><I d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7"/>;
