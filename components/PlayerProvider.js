@@ -21,6 +21,14 @@ function titleMatches(videoTitle, songName) {
   if (!t.length) return true;
   return t.filter((w) => words.has(w) || (w.length >= 5 && v.includes(w))).length / t.length >= 0.5;
 }
+// Turn a lookup failure into a message that says what is really wrong
+function youtubeProblem(e) {
+  if (!e || e === "nomatch") return "";
+  if (e === "no_key") return "The YouTube key is missing on the server. Add YOUTUBE_API_KEY and redeploy. (Open /api/health on your site to check.)";
+  if (["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"].includes(e)) return "Daily YouTube search limit reached. Songs you've played before still work. Try again tomorrow.";
+  if (e === "network") return "Couldn't reach YouTube. Check your connection and try again.";
+  return `YouTube rejected the request (${e}). Check the key and that YouTube Data API v3 is enabled. Open /api/health on your site for details.`;
+}
 const inflight = new Map();
 async function resolveId(track) {
   if (track.youtube_id) return { id: track.youtube_id, alts: [] };
@@ -55,8 +63,9 @@ export default function PlayerProvider({ children }) {
     let r = { id: null };
     try { r = await resolveId(track); } catch {}
     if (tokRef.current !== tok) return; // another song was picked meanwhile
-    if (r.error === "quotaExceeded") { upd({ isPlaying: false, loading: false, notice: "Daily YouTube search limit reached. Songs you've played before still work. Try again tomorrow." }); return; }
     if (!r.id) {
+      const problem = youtubeProblem(r.error); // a key / quota / network problem is not the song's fault: stop and say so, don't skip
+      if (problem) { upd({ isPlaying: false, loading: false, notice: problem }); return; }
       if (autoRef.current && idx + 1 < queue.length) { notify(`Skipped "${track.name}" (no playable version found)`); return load(queue[idx + 1], queue, idx + 1, arc, true); }
       upd({ isPlaying: false, loading: false, notice: `Couldn't find a playable version of "${track.name}". Try another song.` }); return;
     }
@@ -64,7 +73,7 @@ export default function PlayerProvider({ children }) {
     loadedAt.current = Date.now();
     if (ready.current && typeof yt.current?.loadVideoById === "function") { yt.current.loadVideoById(r.id); yt.current.setVolume?.(stateRef.current.volume); } else pending.current = r.id;
     recordPlay(track);
-    queue.slice(idx + 1, idx + 3).forEach((t) => resolveId(t).catch(() => {})); // warm up the next songs so changes are instant
+    queue.slice(idx + 1, idx + 2).forEach((t) => resolveId(t).catch(() => {})); // warm up the next songs so changes are instant
   }, []);
 
   const getFavs = async () => {

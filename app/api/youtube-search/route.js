@@ -29,7 +29,8 @@ async function candidates(q, K, title, artist, dur) {
 export async function GET(req) {
   const sp = new URL(req.url).searchParams, K = process.env.YOUTUBE_API_KEY;
   const rawTitle = (sp.get("title") || sp.get("q") || "").trim(), artist = (sp.get("artist") || "").trim(), dur = Number(sp.get("dur")) || 0;
-  if (!rawTitle || !K) return NextResponse.json({ videoId: null });
+  if (!rawTitle) return NextResponse.json({ videoId: null });
+  if (!K) return NextResponse.json({ videoId: null, error: "no_key" });
   const title = cleanTitle(rawTitle) || rawTitle, first = artist.split(/,|&/)[0].trim();
   const ck = `${title}|${first}|${dur}`.toLowerCase();
   if (cache.has(ck)) return NextResponse.json(cache.get(ck));
