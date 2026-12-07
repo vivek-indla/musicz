@@ -13,6 +13,14 @@ export const useActions = () => useContext(ActCtx);
 export const useCurrentId = () => useContext(IdCtx);
 export const useTime = () => useContext(TimeCtx);
 
+const nrm = (x) => (x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+// does the video that actually loaded look like this song?
+function titleMatches(videoTitle, songName) {
+  const v = nrm(videoTitle), words = new Set(v.split(" "));
+  const t = nrm((songName || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s[-–—]\s.*$/, " ")).split(" ").filter((w) => w.length > 1);
+  if (!t.length) return true;
+  return t.filter((w) => words.has(w) || (w.length >= 5 && v.includes(w))).length / t.length >= 0.5;
+}
 const inflight = new Map();
 async function resolveId(track) {
   if (track.youtube_id) return { id: track.youtube_id, alts: [] };
@@ -31,22 +39,29 @@ async function resolveId(track) {
 }
 
 export default function PlayerProvider({ children }) {
-  const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0), altsRef = useRef([]), silentRef = useRef(null), sleepRef = useRef({ t: null, f: null });
-  const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null });
+  const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0), autoRef = useRef(false), loadedAt = useRef(0), advRef = useRef(0), altsRef = useRef([]), silentRef = useRef(null), sleepRef = useRef({ t: null, f: null });
+  const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null, loading: false });
   const [time, setTime] = useState(0);
   const [toast, setToast] = useState(""); const toastT = useRef(null);
   const upd = (p) => setS((o) => ({ ...o, ...p }));
   const stateRef = useRef(s); stateRef.current = s;
 
-  const load = useCallback(async (track, queue, idx, arc = false) => {
-    const tok = ++tokRef.current; // newest click wins
-    setS((o) => ({ ...o, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0 })); setTime(0);
+  const load = useCallback(async (track, queue, idx, arc = false, auto = false) => {
+    const tok = ++tokRef.current; // the newest pick always wins
+    autoRef.current = auto || !!arc; // journeys and automatic changes may skip songs that can't be played
+    setS((o) => ({ ...o, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0, loading: true, isPlaying: false })); setTime(0);
+    try { yt.current?.stopVideo?.(); } catch {} // silence the old song right away so the sound always matches the banner
+    pending.current = null; altsRef.current = [];
     let r = { id: null };
     try { r = await resolveId(track); } catch {}
-    if (tokRef.current !== tok) return; // user already picked another song
-    if (r.error === "quotaExceeded") { upd({ isPlaying: false, notice: "Daily YouTube search limit reached. Songs you've played before still work. Try again tomorrow." }); return; }
-    if (!r.id) { if (idx + 1 < queue.length) return load(queue[idx + 1], queue, idx + 1, arc); return upd({ isPlaying: false }); }
+    if (tokRef.current !== tok) return; // another song was picked meanwhile
+    if (r.error === "quotaExceeded") { upd({ isPlaying: false, loading: false, notice: "Daily YouTube search limit reached. Songs you've played before still work. Try again tomorrow." }); return; }
+    if (!r.id) {
+      if (autoRef.current && idx + 1 < queue.length) { notify(`Skipped "${track.name}" (no playable version found)`); return load(queue[idx + 1], queue, idx + 1, arc, true); }
+      upd({ isPlaying: false, loading: false, notice: `Couldn't find a playable version of "${track.name}". Try another song.` }); return;
+    }
     altsRef.current = [...(r.alts || [])];
+    loadedAt.current = Date.now();
     if (ready.current && typeof yt.current?.loadVideoById === "function") { yt.current.loadVideoById(r.id); yt.current.setVolume?.(stateRef.current.volume); } else pending.current = r.id;
     recordPlay(track);
     queue.slice(idx + 1, idx + 3).forEach((t) => resolveId(t).catch(() => {})); // warm up the next songs so changes are instant
@@ -58,22 +73,24 @@ export default function PlayerProvider({ children }) {
     return favsRef.current;
   };
   const playSmart = async (track) => {
-    const base = await getFavs();
-    const favs = [...new Set([...base, ...tasteArtists(3)])].slice(0, 3);
-    const local = relatedLocal(track, favs, localSongs);
-    load(track, [track, ...local], 0, false);
+    load(track, [track], 0, false); // start right away, then fill the queue in the background
     upd({ queueLoading: true });
+    const same = () => stateRef.current.currentTrack?.track_id === track.track_id;
     try {
+      const base = await getFavs();
+      const favs = [...new Set([...base, ...tasteArtists(3)])].slice(0, 3);
+      const local = relatedLocal(track, favs, localSongs);
+      if (same()) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...local] }));
       const qs = new URLSearchParams({ artist: track.artist || "", release: track.release_id || "", album_id: track.album_id || "", favs: favs.join("|") });
       const d = await (await fetch(`/api/related?${qs}`)).json();
-      if (stateRef.current.currentTrack?.track_id === track.track_id) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...dedupe([...(d.tracks || []), ...local].filter((t) => t.track_id !== track.track_id))] }));
+      if (same()) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...dedupe([...(d.tracks || []), ...local].filter((t) => t.track_id !== track.track_id))] }));
     } catch {}
-    if (stateRef.current.currentTrack?.track_id === track.track_id) upd({ queueLoading: false });
+    if (same()) upd({ queueLoading: false });
   };
   const setQueue = (queue, arc) => upd(arc === undefined ? { queue } : { queue, arc });
-  const play = (track, queue = [track], idx = 0, arc = false) => load(track, queue, idx, arc);
-  const jump = (i) => { const { queue, arc } = stateRef.current; if (queue[i]) load(queue[i], queue, i, arc); };
-  const next = () => jump(stateRef.current.queueIndex + 1);
+  const play = (track, queue = [track], idx = 0, arc) => { const c = stateRef.current; load(track, queue, idx, arc === undefined ? (queue === c.queue || queue === c.arc?.journey?.tracks ? c.arc : false) : arc); };
+  const jump = (i, auto = false) => { const { queue, arc } = stateRef.current; if (queue[i]) load(queue[i], queue, i, arc, auto); };
+  const next = () => jump(stateRef.current.queueIndex + 1, true);
   const prev = () => { const { queueIndex } = stateRef.current; if (queueIndex > 0) jump(queueIndex - 1); };
   const toggle = () => { const pl = yt.current; if (!ready.current || typeof pl?.playVideo !== "function") return; stateRef.current.isPlaying ? pl.pauseVideo() : pl.playVideo(); };
   const seek = (t) => { yt.current?.seekTo?.(t, true); setTime(t); };
@@ -114,23 +131,28 @@ export default function PlayerProvider({ children }) {
     const resetFavs = () => { favsRef.current = null; };
     window.addEventListener("favs-changed", resetFavs);
     const { data: sub } = supabase.auth.onAuthStateChange(resetFavs);
-    const atEnd = () => { const q = stateRef.current; if (q.sleep?.mode === "track") { upd({ isPlaying: false, sleep: null }); return; } if (q.queueIndex + 1 >= q.queue.length) upd({ isPlaying: false, finished: Date.now() }); else next(); };
+    const atEnd = () => { const now = Date.now(); if (now - advRef.current < 1000) return; advRef.current = now; const q = stateRef.current; if (q.sleep?.mode === "track") { upd({ isPlaying: false, sleep: null }); return; } if (q.queueIndex + 1 >= q.queue.length) upd({ isPlaying: false, finished: Date.now() }); else next(); };
     const create = () => {
       if (cancelled || !wrapRef.current) return;
       wrapRef.current.innerHTML = "";
       const el = document.createElement("div"); wrapRef.current.appendChild(el);
+      const looksRight = () => { try { const t = stateRef.current.currentTrack, vd = player.getVideoData?.(); return !t || !vd?.title || titleMatches(vd.title, t.name); } catch { return true; } };
       player = new window.YT.Player(el, { height: "1", width: "1", playerVars: { playsinline: 1, rel: 0 }, events: {
         onReady: () => { if (cancelled) return; yt.current = player; ready.current = true;
           if (pending.current) { player.loadVideoById(pending.current); player.setVolume?.(stateRef.current.volume); pending.current = null; } },
-        onError: () => { // try a backup video first; only skip when none works
+        onError: () => { // try a backup video first
           const alt = altsRef.current.shift();
           if (alt && player?.loadVideoById) { player.loadVideoById(alt); return; }
-          notify(`Couldn't play "${stateRef.current.currentTrack?.name || "this song"}". Skipping.`); atEnd();
+          const name = stateRef.current.currentTrack?.name || "this song";
+          if (autoRef.current) { notify(`Skipped "${name}" (couldn't play it)`); atEnd(); }
+          else upd({ isPlaying: false, loading: false, notice: `Couldn't play "${name}". Try another song.` });
         },
         onStateChange: (e) => { if (cancelled) return; const S = window.YT.PlayerState;
-          if (e.data === S.PLAYING) upd({ isPlaying: true, duration: player.getDuration() });
-          else if (e.data === S.PAUSED) upd({ isPlaying: false });
-          else if (e.data === S.ENDED) atEnd(); } } });
+          if (e.data === S.PLAYING) {
+            if (!looksRight() && altsRef.current.length) { player.loadVideoById(altsRef.current.shift()); return; } // wrong video: use a backup
+            upd({ isPlaying: true, loading: false, duration: player.getDuration() });
+          } else if (e.data === S.PAUSED) upd({ isPlaying: false });
+          else if (e.data === S.ENDED) { if (Date.now() - loadedAt.current < 1500) return; atEnd(); } } } });
     };
     if (window.YT?.Player) create();
     else {

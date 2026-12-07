@@ -40,6 +40,7 @@ export async function GET(req) {
       all = [...all, ...(await candidates(`${title} ${first} official video`.trim(), K, title, artist, dur))];
       good = all.filter((c) => c.hit >= 0.6).sort((a, b) => b.sc - a.sc);
     }
+    if (!good.length) good = all.filter((c) => c.durOk && (c.aHit || c.hit >= 0.34) && c.len >= 90).sort((a, b) => b.sc - a.sc); // relaxed, still has to look like this song
     const seen = new Set(), list = good.filter((c) => !seen.has(c.id) && seen.add(c.id));
     if (!list.length) return NextResponse.json({ videoId: null, error: "nomatch" });
     const out = { videoId: list[0].id, alts: list.slice(1, 4).map((c) => c.id) };

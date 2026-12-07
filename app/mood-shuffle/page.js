@@ -133,7 +133,9 @@ export default function MoodShuffle() {
     </PageFade>
   );
 
-  const { tracks } = journey, idx = Math.min(p.queueIndex, tracks.length - 1), cur = tracks[idx];
+  const { tracks } = journey;
+  const cur = p.currentTrack && p.currentTrack.w !== undefined ? p.currentTrack : tracks[Math.min(p.queueIndex, tracks.length - 1)];
+  const idx = Math.max(0, tracks.findIndex((t) => t.track_id === cur?.track_id));
   const A = MOOD_DEFS[journey.from], B = MOOD_DEFS[journey.to], w = cur?.w ?? 0;
   const bg = mixColor(A.color, B.color, w);
 

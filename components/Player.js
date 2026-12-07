@@ -20,7 +20,7 @@ export default function Player() {
         <div className="flex items-center gap-3 p-2 sm:p-3">
           <button onClick={() => setOpen(true)} aria-label="Open full player" className="flex items-center gap-3 min-w-0 flex-1 text-left">
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-line overflow-hidden shrink-0 bg-soft">{t && <Cover key={t.track_id} track={t} />}</div>
-            <div className="min-w-0"><p className="truncate font-medium text-sm sm:text-base">{t?.name || "Nothing playing"}</p><p className="truncate text-xs sm:text-sm text-mute">{t?.artist || "Pick a song"}</p></div>
+            <div className="min-w-0"><p className="truncate font-medium text-sm sm:text-base">{t?.name || "Nothing playing"}</p><p className="truncate text-xs sm:text-sm text-mute">{p.loading ? "Loading…" : t?.artist || "Pick a song"}</p></div>
           </button>
           <SleepTimer />
           <div className="flex items-center gap-2 sm:gap-4">
