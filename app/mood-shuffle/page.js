@@ -50,7 +50,7 @@ export default function MoodShuffle() {
     let favs = [];
     if (u) { const { data } = await supabase.from("user_favourites").select("artist_name"); favs = (data || []).map((d) => d.artist_name); }
     const res = await fetch("/api/journey", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, langs: langs.map((l) => l.toLowerCase()), length: n, style, speed, favs: favs.slice(0, 3), exclude: used }) });
+      body: JSON.stringify({ from, to, langs: (langs || []).map((l) => l.toLowerCase()), length: n, style, speed, favs: favs.slice(0, 3), exclude: used }) });
     const d = await res.json();
     if (!d.tracks?.length) return null;
     const colors = d.tracks.map((t) => mixColor(MOOD_DEFS[from].color, MOOD_DEFS[to].color, t.w));
@@ -85,13 +85,13 @@ export default function MoodShuffle() {
       begin(r.journey);
     } catch { setErr("Couldn't reach the server. Check your connection."); setStage(back); }
   };
-  // Add 10 more songs in the mood the journey is in now
+  // Add 5 more songs in the mood the journey is in now
   const extend = async () => {
     if (!journey || extending) return;
     setErr(""); setExtending(true);
     try {
       const old = journey.tracks, last = old[old.length - 1], mood = last.mood || journey.to;
-      const r = await build({ ...journey, from: mood, to: mood, n: 10, used: journey.used || [] });
+      const r = await build({ ...journey, from: mood, to: mood, n: 5, used: journey.used || [] });
       if (!r) { setErr("Couldn't find more songs right now. Try again in a moment."); return; }
       const add = r.journey.tracks.map((t) => ({ ...t, w: last.w }));
       const tracks = [...old, ...add], colors = [...journey.colors, ...add.map(() => journey.colors[journey.colors.length - 1])];
@@ -154,7 +154,7 @@ export default function MoodShuffle() {
         {lift !== null && <p className="mt-3 font-medium" role="status">{lift > 0 ? `Mood lifted +${lift} 🚀` : lift === 0 ? "Steady. A calm landing." : "A little lower, and that's okay. Be kind to yourself."}</p>}
         <div className="flex flex-wrap gap-3 mt-6">
           <button onClick={share} className="bg-accent text-white rounded-xl px-5 py-2 border-2 border-line">{copied ? "Copied!" : "Share journey"}</button>
-          <button onClick={extend} disabled={extending} className="rounded-xl px-5 py-2 border-2 border-line bg-card">{extending ? "Adding songs…" : "➕ Keep this mood going (+10)"}</button>
+          <button onClick={extend} disabled={extending} className="rounded-xl px-5 py-2 border-2 border-line bg-card">{extending ? "Adding songs…" : "➕ Keep this mood going (+5)"}</button>
           <button onClick={retry} className="rounded-xl px-5 py-2 border-2 border-line bg-card">🔄 Different songs, same mood</button>
           <button onClick={reset} className="rounded-xl px-5 py-2 border-2 border-line bg-card">Start another</button>
           <Link href="/history" className="rounded-xl px-5 py-2 border-2 border-line bg-card">View history</Link>
@@ -176,7 +176,7 @@ export default function MoodShuffle() {
       <div className="flex justify-between items-center mt-6 mb-3"><h2 className="font-bold">Your journey</h2><div className="flex gap-3"><button onClick={retry} className="text-sm px-3 py-1 rounded-full border-2 border-line bg-card">🔄 New songs</button><button onClick={() => { try { localStorage.removeItem(LS); } catch {} reset(); }} className="text-sm underline text-mute">End journey</button></div></div>
       {err && <p className="text-red-500 text-sm mb-2" role="alert">{err}</p>}
       <div className="space-y-3">{tracks.map((t, i) => <div key={t.track_id + i} className="flex gap-3 items-center"><span className="w-5 h-5 rounded-full shrink-0 border-2 border-line" style={{ background: mixColor(A.color, B.color, t.w) }} /><div className="flex-1 min-w-0"><SongCard track={t} queue={tracks} index={i} smart={false} /></div></div>)}</div>
-      <div className="mt-6 text-center"><button onClick={extend} disabled={extending} className="bg-accent text-white rounded-xl px-6 py-3 font-bold border-2 border-line disabled:opacity-60">{extending ? "Adding songs…" : "➕ Continue in this mood (+10 songs)"}</button></div>
+      <div className="mt-6 text-center"><button onClick={extend} disabled={extending} className="bg-accent text-white rounded-xl px-6 py-3 font-bold border-2 border-line disabled:opacity-60">{extending ? "Adding songs…" : "➕ Continue (+5 songs)"}</button></div>
     </PageFade>
   );
 }
