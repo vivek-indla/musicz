@@ -8,15 +8,44 @@ const toks = (s) => norm(s).split(" ").filter((w) => w && !STOP.has(w));
 const cleanTitle = (t) => (t || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s[-–—]\s.*$/, " ").replace(/\s+/g, " ").trim();
 const BAD = /\b(cover|karaoke|reaction|remix|live|slowed|reverb|8d|nightcore|instrumental|teaser|trailer|status|shorts|mashup)\b/;
 
+// Language-specific keywords to boost in scoring
+const LANG_KEYWORDS = {
+  telugu: ["telugu", "tollywood", "tgt", "trailer", "teaser", "sillu", "movie", "soundtrack"],
+  tamil: ["tamil", "tamilnadu", "tollywood", "sj", "select", "audio", "song", "single"],
+  malayalam: ["malayalam", "kollywood", "mollywood", "movie", "soundtrack", "audio"],
+  kannada: ["kannada", "kannadiga", "kollywood", "movie", "audio", "song"],
+  punjabi: ["punjabi", "punjabi song", "pd", "movie", "audio", "lyrics"],
+  hindi: ["hindi", "bollywood", "bol", "bhindi", "bhojpuri", "movie", "audio"],
+  english: ["official video", "lyrics", "music video", "song", "single"]
+};
+
 // Score function for ranking videos
-function score(v, title, artist, dur) {
+function score(v, title, artist, dur, lang, album) {
   const vt = norm(v.title || ""), ch = norm(v.author || ""), words = new Set(vt.split(" "));
   const tt = toks(title), hit = tt.length ? tt.filter((w) => words.has(w) || (w.length >= 5 && vt.includes(w))).length / tt.length : 0;
   const aHit = toks(artist).slice(0, 2).some((w) => words.has(w) || ch.includes(w));
   const len = iso(v.duration || "");
   const durOk = !dur || Math.abs(len - dur) <= Math.max(25, dur * 0.2);
+
+  // Language matching - prefer videos with language keywords
+  let langScore = 0;
+  if (lang && LANG_KEYWORDS[lang]) {
+    const langKW = LANG_KEYWORDS[lang];
+    const hasLang = langKW.some(kw => vt.includes(kw) || ch.includes(kw));
+    if (hasLang) langScore = 2;
+  }
+
+  // Album/context matching
+  let albumScore = 0;
+  if (album) {
+    const albumNorm = norm(album);
+    if (albumNorm && (vt.includes(albumNorm) || ch.includes(albumNorm))) {
+      albumScore = 1.5;
+    }
+  }
+
   const bad = BAD.test(vt) && !BAD.test(norm(title));
-  return { id: v.id, hit, aHit, durOk, len, sc: hit * 5 + (aHit ? 2 : 0) + (durOk ? 2 : 0) - (bad ? 3 : 0) - (len && len < 90 ? 4 : 0) };
+  return { id: v.id, hit, aHit, durOk, len, sc: hit * 5 + (aHit ? 2 : 0) + (durOk ? 2 : 0) - (bad ? 3 : 0) - (len && len < 90 ? 4 : 0) + langScore + albumScore };
 }
 
 // Use a free YouTube search proxy service
@@ -108,16 +137,23 @@ async function getVideoDetails(videoId) {
   }
 }
 
-// Main search using different strategies
-async function findVideos(title, artist, dur) {
+// Main search using different strategies with language/album context
+async function findVideos(title, artist, dur, lang, album) {
   const queries = [
+    // Best: include album and language context
+    album ? `${title} ${album} ${artist} ${lang || ""} song`.trim() : null,
+    // Language-specific search
+    lang ? `${title} ${artist} ${lang} song`.trim() : null,
+    // Standard searches
     `${title} ${artist} official video`.trim(),
     `${title} ${artist} full song`.trim(),
     `${artist} ${title} song`.trim(),
     `${title} ${artist}`.trim(),
-    `${title} song`.trim(),
-    `${artist} song`.trim(),
-  ];
+    // Album-only search (for album playback)
+    album ? `${title} from ${album}`.trim() : null,
+    // Just the title with artist
+    `${title} ${artist}`.trim(),
+  ].filter(Boolean);
 
   const allResults = [];
 
@@ -144,18 +180,21 @@ export async function GET(req) {
   const rawTitle = (sp.get("title") || sp.get("q") || "").trim();
   const artist = (sp.get("artist") || "").trim();
   const dur = Number(sp.get("dur")) || 0;
+  const lang = (sp.get("lang") || "").toLowerCase().trim();
+  const album = (sp.get("album") || "").trim();
 
   if (!rawTitle) return NextResponse.json({ videoId: null });
 
   const title = cleanTitle(rawTitle) || rawTitle;
   const first = artist.split(/,|&/)[0].trim();
-  const ck = `${title}|${first}|${dur}`.toLowerCase();
+  // Include language and album in cache key for better matching
+  const ck = `${title}|${first}|${dur}|${lang}|${album}`.toLowerCase();
 
   if (cache.has(ck)) return NextResponse.json(cache.get(ck));
 
   try {
-    // Find video candidates
-    const candidates = await findVideos(title, artist, dur);
+    // Find video candidates with language/album context
+    const candidates = await findVideos(title, artist, dur, lang, album);
 
     if (!candidates.length) {
       return NextResponse.json({ videoId: null, error: "nomatch" });
@@ -173,8 +212,8 @@ export async function GET(req) {
       detailedCandidates.push(c);
     }
 
-    // Score and rank candidates
-    let all = detailedCandidates.map(v => score(v, title, artist, dur));
+    // Score and rank candidates with language/album context
+    let all = detailedCandidates.map(v => score(v, title, artist, dur, lang, album));
 
     // Filter and sort
     let good = all.filter((c) => c.hit >= 0.6 && c.durOk).sort((a, b) => b.sc - a.sc).slice(0, 4);
@@ -189,6 +228,15 @@ export async function GET(req) {
 
     if (!good.length) {
       good = all.sort((a, b) => b.sc - a.sc).slice(0, 4);
+    }
+
+    // Dedicate: prioritize results with language keywords if language was specified
+    if (lang && LANG_KEYWORDS[lang]) {
+      const langMatches = good.filter(c => LANG_KEYWORDS[lang].some(kw => norm(c.id ? "" : '') && (c.id ? true : false)));
+      if (langMatches.length) {
+        // Re-score with language boost
+        good = langMatches.sort((a, b) => b.sc - a.sc).slice(0, 4);
+      }
     }
 
     // Deduplicate
