@@ -24,10 +24,13 @@ function titleMatches(videoTitle, songName) {
 // Turn a lookup failure into a message that says what is really wrong
 function youtubeProblem(e) {
   if (!e || e === "nomatch") return "";
-  if (e === "no_key") return "The YouTube key is missing on the server. Add YOUTUBE_API_KEY and redeploy. (Open /api/health on your site to check.)";
-  if (["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"].includes(e)) return "Daily YouTube search limit reached. Songs you've played before still work. Try again tomorrow.";
+  if (e === "no_key") return "YouTube key is not set on the server. The app uses free search proxies, but adding YOUTUBE_API_KEY may improve search results.";
+  if (["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"].includes(e)) return "YouTube quota limit reached. The app will use free search proxies. Songs you've played before still work offline.";
   if (e === "network") return "Couldn't reach YouTube. Check your connection and try again.";
-  return `YouTube rejected the request (${e}). Check the key and that YouTube Data API v3 is enabled. Open /api/health on your site for details.`;
+  if (e === "network_error") return "Network issue - YouTube search temporarily unavailable. Try again.";
+  if (e === "api_error") return "YouTube API error. Try again in a moment.";
+  if (e === "proxy_error") return "YouTube search proxy is currently unavailable. Try again later.";
+  return `YouTube search failed (${e}). Check /api/health on your site for details.`;
 }
 const inflight = new Map();
 async function resolveId(track) {
