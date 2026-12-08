@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { searchSongs, artistSongs, LANGS } from "@/lib/itunes";
 import { MOOD_DEFS, journeyWeights } from "@/lib/journey";
 
-const COORD = { sad:[.15,.25], angry:[.15,.85], bored:[.4,.2], happy:[.9,.7], overwhelmed:[.2,.6], energetic:[.8,.95], calm:[.65,.15], nostalgic:[.5,.35], intense:[.4,.95], confident:[.8,.8], study:[.55,.25], workout:[.75,1], sleep:[.5,.05] };
+const COORD = { sad:[.15,.25], angry:[.15,.85], bored:[.4,.2], happy:[.9,.7], overwhelmed:[.2,.6], energetic:[.8,.95], calm:[.65,.15], nostalgic:[.5,.35], intense:[.4,.95], confident:[.8,.8], study:[.55,.25], workout:[.75,1], sleep:[.5,.05], "feel good":[.9,.6], love:[.7,.5], peace:[.3,.35], joy:[.9,.4] };
 const MIN_YEAR = new Date().getFullYear() - 15; // recent songs only: past 15 years
 const INDIAN = ["telugu", "tamil", "hindi", "bollywood", "kannada", "malayalam", "punjabi", "bengali", "marathi", "gujarati", "bhojpuri", "indian", "desi", "devotional", "tollywood", "kollywood"];
 const ENGLISH = ["pop", "rock", "hip-hop", "rap", "alternative", "r&b", "soul", "dance", "electronic", "singer", "country", "indie", "metal", "reggae", "jazz", "blues"];
