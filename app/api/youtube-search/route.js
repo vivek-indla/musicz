@@ -119,7 +119,13 @@ async function scrapeYouTube(query) {
     }).then(r => r.text());
 
     // Extract video IDs from search results
-    const videoIds = [...new Set(html.match(/"videoId":"([^"]+)"/g) || []).map(m => m.match(/"videoId":"([^"]+)"/)[1]).slice(0, 15))];
+    const videoIds = [
+  ...new Set(
+    (html.match(/"videoId":"([^"]+)"/g) || []).map(
+      m => m.match(/"videoId":"([^"]+)"/)[1]
+    )
+  )
+].slice(0, 15);
 
     if (!videoIds.length) return [];
 
