@@ -48,70 +48,109 @@ function score(v, title, artist, dur, lang, album) {
   return { id: v.id, hit, aHit, durOk, len, sc: hit * 5 + (aHit ? 2 : 0) + (durOk ? 2 : 0) - (bad ? 3 : 0) - (len && len < 90 ? 4 : 0) + langScore + albumScore };
 }
 
-// Use a free YouTube search proxy service
+// Use a free YouTube search proxy service or direct search
 async function searchYouTube(query) {
   // Try multiple free endpoints in case one is down
-  const endpoints = [
+  const proxies = [
     // yts-api is a popular free YouTube search API
-    `https://yts-api.vercel.app/api/v2/search?query=${encodeURIComponent(query)}`,
-    // Alternative free endpoints
-    `https://api.ytdl-org.com/v1/search/videos?q=${encodeURIComponent(query)}`,
+    {
+      url: `https://yts-api.vercel.app/api/v2/search?query=${encodeURIComponent(query)}`,
+      parse: (data) => data?.items?.map?.(item => ({
+        id: item.id.videoId,
+        title: item.snippet?.title,
+        author: item.snippet?.channelTitle,
+        duration: iso(item.contentDetails?.duration || ""),
+        embeddable: true
+      }))
+    },
+    // Alternative: ytdl-org API
+    {
+      url: `https://api.ytdl-org.com/v1/search/videos?q=${encodeURIComponent(query)}`,
+      parse: (data) => data?.data?.map?.(item => ({
+        id: item?.videoId || item?.id?.videoId,
+        title: item?.title,
+        author: item?.author || item?.channel || item?.snippet?.channelTitle,
+        duration: item?.durationSeconds || item?.duration || iso(item?.contentDetails?.duration || ""),
+        embeddable: true
+      }))
+    },
+    // Alternative: YouTube Data API v3 with key if available
+    {
+      url: (process.env.YOUTUBE_API_KEY) ? `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=15&q=${encodeURIComponent(query)}&type=video&videoEmbeddable=true&key=${process.env.YOUTUBE_API_KEY}` : null,
+      enabled: () => !!process.env.YOUTUBE_API_KEY,
+      parse: (data) => (!data?.error && data?.items?.length) ? data.items.map(item => ({
+        id: item.id.videoId,
+        title: item.snippet?.title,
+        author: item.snippet?.channelTitle,
+        duration: 0, // Will need to fetch separately
+        embeddable: true
+      })) : null
+    }
   ];
 
-  for (const url of endpoints) {
+  for (const p of proxies) {
+    if (!p.url || !p.enabled?.()) continue;
     try {
-      const r = await fetch(url, {
+      const r = await fetch(p.url, {
         headers: { "User-Agent": "MusicZ/1.0" },
         cache: "no-store"
       });
 
       if (r.ok) {
         const data = await r.json();
-        if (url.includes('ytdl-org')) {
-          if (data?.data?.length) {
-            return data.data.map(item => ({
-              id: item?.videoId || item?.id?.videoId,
-              title: item?.title,
-              author: item?.author || item?.channel || item?.snippet?.channelTitle,
-              duration: item?.durationSeconds || item?.duration || iso(item?.contentDetails?.duration || ""),
-              embeddable: true
-            }));
-          }
-        } else {
-          if (data?.items?.length) {
-            return data.items.map(item => ({
-              id: item.id.videoId,
-              title: item.snippet?.title,
-              author: item.snippet?.channelTitle,
-              duration: iso(item.contentDetails?.duration || ""),
-              embeddable: true
-            }));
-          }
-        }
+        const result = p.parse(data);
+        if (result?.length) return result;
       }
     } catch {}
   }
 
-  // Fallback: Use the old YouTube Data API if key is available
-  if (process.env.YOUTUBE_API_KEY) {
-    try {
-      const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=10&q=${encodeURIComponent(query)}&type=video&videoEmbeddable=true&key=${process.env.YOUTUBE_API_KEY}`);
-      if (r.ok) {
-        const data = await r.json();
-        if (!data.error && data.items?.length) {
-          return data.items.map(item => ({
-            id: item.id.videoId,
-            title: item.snippet?.title,
-            author: item.snippet?.channelTitle,
-            duration: 0, // Will need to fetch separately
+  // Last resort: Direct YouTube page scraping for titles
+  return await scrapeYouTube(query);
+}
+
+// Scrape YouTube search results directly as last resort
+async function scrapeYouTube(query) {
+  try {
+    const html = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+      },
+      cache: "no-store"
+    }).then(r => r.text());
+
+    // Extract video IDs from search results
+    const videoIds = [...new Set(html.match(/"videoId":"([^"]+)"/g) || []).map(m => m.match(/"videoId":"([^"]+)"/)[1]).slice(0, 15))];
+
+    if (!videoIds.length) return [];
+
+    const results = [];
+    for (const id of videoIds) {
+      try {
+        const pageHtml = await fetch(`https://www.youtube.com/watch?v=${id}`, {
+          headers: { "User-Agent": "Mozilla/5.0" },
+          cache: "no-store"
+        }).then(r => r.text());
+
+        const titleMatch = pageHtml.match(/<title[^>]*>([^<]*)<\/title>/);
+        const authorMatch = pageHtml.match(/"author":"([^"]+)"/);
+        const durMatch = pageHtml.match(/"approxDurationSec":(\d+)/);
+
+        if (titleMatch) {
+          results.push({
+            id,
+            title: titleMatch[1].replace(/ - YouTube$/, ""),
+            author: authorMatch?.[1] || "",
+            duration: durMatch ? parseInt(durMatch[1]) : 0,
             embeddable: true
-          }));
+          });
         }
-      }
-    } catch {}
+        if (results.length >= 10) break;
+      } catch {}
+    }
+    return results;
+  } catch {
+    return [];
   }
-
-  return [];
 }
 
 // Get video duration from YouTube page HTML
