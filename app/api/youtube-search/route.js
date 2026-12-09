@@ -25,7 +25,11 @@ function score(v, title, artist, dur, lang, album) {
   const tt = toks(title), hit = tt.length ? tt.filter((w) => words.has(w) || (w.length >= 5 && vt.includes(w))).length / tt.length : 0;
   const aHit = toks(artist).slice(0, 2).some((w) => words.has(w) || ch.includes(w));
   const len = iso(v.duration || "");
-  const durOk = !dur || Math.abs(len - dur) <= Math.max(25, dur * 0.2);
+  // Strong penalty for very short videos (YouTube Shorts, incorrect metadata, etc.)
+  // Songs are typically 60+ seconds, anything shorter is likely wrong content
+  const shortPenalty = len && len < 45 ? -20 : (len && len < 60 ? -10 : 0);
+  // Duration must be within 20% of expected (or within 25 seconds), unless expected duration is unknown
+  const durOk = !dur || (len === 0) || (len >= 45 && Math.abs(len - dur) <= Math.max(25, dur * 0.2));
 
   // Language matching - prefer videos with language keywords
   let langScore = 0;
@@ -45,7 +49,7 @@ function score(v, title, artist, dur, lang, album) {
   }
 
   const bad = BAD.test(vt) && !BAD.test(norm(title));
-  return { id: v.id, hit, aHit, durOk, len, sc: hit * 5 + (aHit ? 2 : 0) + (durOk ? 2 : 0) - (bad ? 3 : 0) - (len && len < 90 ? 4 : 0) + langScore + albumScore };
+  return { id: v.id, hit, aHit, durOk, len, sc: hit * 5 + (aHit ? 2 : 0) + (durOk ? 2 : 0) - (bad ? 3 : 0) - shortPenalty + langScore + albumScore };
 }
 
 // Use a free YouTube search proxy service or direct search
@@ -138,8 +142,8 @@ async function scrapeYouTube(query) {
         }).then(r => r.text());
 
         const titleMatch = pageHtml.match(/<title[^>]*>([^<]*)<\/title>/);
-        const authorMatch = pageHtml.match(/"author":"([^"]+)"/);
-        const durMatch = pageHtml.match(/"approxDurationSec":(\d+)/);
+        const authorMatch = pageHtml.match(/"author"\s*:\s*"([^"]+)"/);
+        const durMatch = pageHtml.match(/"approxDurationSec"\s*:\s*(\d+)/);
 
         if (titleMatch) {
           results.push({
@@ -159,8 +163,35 @@ async function scrapeYouTube(query) {
   }
 }
 
-// Get video duration from YouTube page HTML
+// Get video duration from YouTube Data API (preferred)
+async function getVideoDetailsFromAPI(videoId) {
+  if (!process.env.YOUTUBE_API_KEY) return null;
+  try {
+    const url = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&snippet&id=${videoId}&key=${process.env.YOUTUBE_API_KEY}`;
+    const r = await fetch(url, { cache: "no-store" });
+    if (r.ok) {
+      const data = await r.json();
+      const item = data?.items?.[0];
+      if (item) {
+        return {
+          id: videoId,
+          title: item.snippet?.title || "",
+          author: item.snippet?.channelTitle || "",
+          duration: iso(item.contentDetails?.duration || ""),
+          embeddable: true
+        };
+      }
+    }
+  } catch {}
+  return null;
+}
+
+// Get video duration from YouTube page HTML (fallback)
 async function getVideoDetails(videoId) {
+  // Try API first
+  const fromAPI = await getVideoDetailsFromAPI(videoId);
+  if (fromAPI) return fromAPI;
+
   try {
     const html = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
       headers: {
@@ -170,15 +201,48 @@ async function getVideoDetails(videoId) {
     }).then(r => r.text());
 
     const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/);
-    const durMatch = html.match(/"approxDurationSec":(\d+)/);
+    const authorMatch = html.match(/"author"\s*:\s*"([^"]+)"/);
+
+    // Try multiple ways to get duration - YouTube changes their HTML format frequently
+    let durMatch = html.match(/"approxDurationSec"\s*:\s*(\d+)/);
+    if (!durMatch) {
+      // Try microformat json format (watch time display)
+      durMatch = html.match(/"millis":\s*(\d+)/);  // Milliseconds
+      if (durMatch) {
+        const millis = parseInt(durMatch[1]);
+        return {
+          id: videoId,
+          title: titleMatch ? titleMatch[1].replace(/ - YouTube$/, "") : "",
+          author: authorMatch?.[1] || "",
+          duration: Math.round(millis / 1000),
+          embeddable: true
+        };
+      }
+      // Try duration in microformat
+      durMatch = html.match(/"duration"\s*:\s*"(\d+)"/);
+    }
+    if (!durMatch) {
+      // Try contentDetails in player response
+      durMatch = html.match(/"durationSeconds"\s*:\s*(\d+)/);
+    }
+    if (!durMatch) {
+      // Try simple number without key name
+      durMatch = html.match(/"duration"\s*:\s*(\d+)/);
+    }
+    if (!durMatch) {
+      // Look for the duration in the page - format like "duration":"295" or "295"
+      durMatch = html.match(/"lengthSeconds"\s*:\s*"?(\d+)"?/);
+    }
 
     return {
       id: videoId,
       title: titleMatch ? titleMatch[1].replace(/ - YouTube$/, "") : "",
-      duration: durMatch ? parseInt(durMatch[1]) : 0
+      author: authorMatch?.[1] || "",
+      duration: durMatch ? parseInt(durMatch[1]) : 0,
+      embeddable: true
     };
   } catch {
-    return { id: videoId, title: "", duration: 0 };
+    return { id: videoId, title: "", duration: 0, embeddable: true };
   }
 }
 
@@ -253,6 +317,7 @@ export async function GET(req) {
         const details = await getVideoDetails(c.id);
         c.duration = details.duration;
         c.title = details.title;
+        c.author = details.author;
       }
       detailedCandidates.push(c);
     }
@@ -275,18 +340,29 @@ export async function GET(req) {
       good = all.sort((a, b) => b.sc - a.sc).slice(0, 4);
     }
 
-    // Dedicate: prioritize results with language keywords if language was specified
+    // Prioritize results with language keywords in title/author if language was specified
     if (lang && LANG_KEYWORDS[lang]) {
-      const langMatches = good.filter(c => LANG_KEYWORDS[lang].some(kw => norm(c.id ? "" : '') && (c.id ? true : false)));
+      const langKW = LANG_KEYWORDS[lang];
+      const langMatches = good.filter(c => {
+        const title = c.title || "";
+        const author = c.author || "";
+        return langKW.some(kw => title.toLowerCase().includes(kw) || author.toLowerCase().includes(kw));
+      });
       if (langMatches.length) {
-        // Re-score with language boost
         good = langMatches.sort((a, b) => b.sc - a.sc).slice(0, 4);
       }
     }
 
     // Deduplicate
     const seen = new Set();
-    const list = good.filter((c) => !seen.has(c.id) && seen.add(c.id));
+    let list = good.filter((c) => !seen.has(c.id) && seen.add(c.id));
+
+    // Filter out very short videos (likely Shorts, clips, or wrong content)
+    // A proper song should be at least 45 seconds and at most 15 minutes
+    // Note: len=0 means we couldn't determine duration (proxy API missing), allow it through
+    const MIN_DURATION = 45;
+    const MAX_DURATION = 900; // 15 minutes
+    list = list.filter((c) => (c.len === 0 || (c.len >= MIN_DURATION && c.len <= MAX_DURATION)));
 
     if (!list.length) {
       return NextResponse.json({ videoId: null, error: "nomatch" });
