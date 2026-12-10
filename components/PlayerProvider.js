@@ -243,29 +243,54 @@ export default function PlayerProvider({ children }) {
     return () => handlers.forEach((n) => set(n, null));
   }, []);
   const curTrack = s.currentTrack;
+
+  // Lock-screen media controls: combine metadata and playback state updates
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
-    if (!curTrack) { navigator.mediaSession.metadata = null; return; }
+
+    const ms = navigator.mediaSession;
+
+    if (!curTrack) {
+      ms.metadata = null;
+      ms.playbackState = "paused";
+      return;
+    }
+
     try {
-      const artwork = curTrack.cover
-        ? [
-            { src: curTrack.cover, sizes: "300x300", type: "image/jpeg" },
-            { src: curTrack.cover, sizes: "512x512", type: "image/jpeg" }
-          ]
-        : [];
-      navigator.mediaSession.metadata = new MediaMetadata({
+      // Build artwork array with multiple sizes for Android media session
+      let artwork = [];
+      if (curTrack.cover) {
+        // Add multiple sizes - Android needs different sizes for different contexts
+        artwork = [
+          { src: curTrack.cover, sizes: "96x96", type: "image/jpeg", purpose: "small" },
+          { src: curTrack.cover, sizes: "300x300", type: "image/jpeg", purpose: "any" },
+          { src: curTrack.cover, sizes: "512x512", type: "image/jpeg", purpose: "any" }
+        ];
+      }
+
+      ms.metadata = new MediaMetadata({
         title: curTrack.name,
         artist: curTrack.artist,
         album: curTrack.album || "MusicZ",
         artwork
       });
+
+      ms.playbackState = s.isPlaying ? "playing" : "paused";
     } catch {}
-  }, [curTrack?.track_id]);
+  }, [curTrack?.track_id, s.isPlaying]);
+
+  // Silent audio loop to keep media session alive
   useEffect(() => {
     if (typeof navigator === "undefined") return;
-    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = s.isPlaying ? "playing" : "paused";
-    if (!silentRef.current) { const a = new Audio(SILENT); a.loop = true; silentRef.current = a; }
-    if (s.isPlaying) silentRef.current.play().catch(() => {}); else silentRef.current.pause();
+
+    if (!silentRef.current) {
+      const a = new Audio(SILENT);
+      a.loop = true;
+      silentRef.current = a;
+    }
+
+    if (s.isPlaying) silentRef.current.play().catch(() => {});
+    else silentRef.current.pause();
   }, [s.isPlaying]);
 
   const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify }), []);
