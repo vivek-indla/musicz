@@ -47,24 +47,6 @@ export default function LockScreenPlayer() {
   const t = p.currentTrack;
   const pct = p.duration ? Math.min(100, (time / p.duration) * 100) : 0;
 
-  // Get artwork for media session
-  const getArtwork = () => {
-    if (!t?.cover) return [];
-    return [{ src: t.cover, sizes: "300x300", type: "image/jpeg" }];
-  };
-
-  // Update media session metadata when track changes
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && "mediaSession" in navigator && t) {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: t.name,
-        artist: t.artist,
-        album: t.album || "MusicZ",
-        artwork: getArtwork()
-      });
-    }
-  }, [t?.track_id]);
-
   // Auto-hide when paused and in background (lock screen behavior)
   useEffect(() => {
     if (!isStandaloneRef.current || document.hidden) return;

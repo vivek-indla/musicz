@@ -202,11 +202,18 @@ export default function PlayerProvider({ children }) {
       window.onYouTubeIframeAPIReady = () => { prev && prev(); create(); };
       if (!document.getElementById("yt-iframe-api")) { const t = document.createElement("script"); t.id = "yt-iframe-api"; t.src = "https://www.youtube.com/iframe_api"; document.body.appendChild(t); }
     }
-    const iv = setInterval(() => { const pl = yt.current; if (ready.current && stateRef.current.isPlaying && typeof pl?.getCurrentTime === "function") {
-      const t = pl.getCurrentTime(); setTime(t);
-      const d = pl.getDuration?.() || 0;
-      if (d > 0 && "mediaSession" in navigator) { try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: 1 }); } catch {} }
-    } }, 500);
+    const iv = setInterval(() => {
+        const pl = yt.current;
+        if (ready.current && stateRef.current.isPlaying && typeof pl?.getCurrentTime === "function") {
+          const pos = pl.getCurrentTime();
+          const dur = pl.getDuration?.() || 0;
+          if (dur > 0 && "mediaSession" in navigator) {
+            try {
+              navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(pos, dur), playbackRate: 1 });
+            } catch {}
+          }
+        }
+      }, 500);
     return () => { clearTimeout(sleepRef.current.t); clearInterval(sleepRef.current.f); cancelled = true; ready.current = false; yt.current = null; clearInterval(iv); try { player?.destroy?.(); } catch {}
       window.removeEventListener("favs-changed", resetFavs); sub?.subscription?.unsubscribe(); };
   }, []);
@@ -214,9 +221,11 @@ export default function PlayerProvider({ children }) {
   // Lock-screen / notification controls (Media Session). A silent audio loop keeps the page's media session alive.
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
-    const ms = navigator.mediaSession, names = ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"];
+    const ms = navigator.mediaSession;
     const set = (n, f) => { try { ms.setActionHandler(n, f); } catch {} };
     const cur = () => yt.current?.getCurrentTime?.() || 0;
+
+    // Set action handlers for media controls
     set("play", () => yt.current?.playVideo?.());
     set("pause", () => yt.current?.pauseVideo?.());
     set("previoustrack", () => prev());
@@ -224,13 +233,33 @@ export default function PlayerProvider({ children }) {
     set("seekto", (d) => { if (d?.seekTime != null) seek(d.seekTime); });
     set("seekbackward", (d) => seek(Math.max(0, cur() - (d?.seekOffset || 10))));
     set("seekforward", (d) => seek(cur() + (d?.seekOffset || 10)));
-    return () => names.forEach((n) => set(n, null));
+
+    // Older API names that some Android versions use
+    set("skipbackward", (d) => seek(Math.max(0, cur() - (d?.seekOffset || 10))));
+    set("skipforward", (d) => seek(cur() + (d?.seekOffset || 10)));
+
+    // Clear all handlers on unmount
+    const handlers = ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward", "skipbackward", "skipforward"];
+    return () => handlers.forEach((n) => set(n, null));
   }, []);
   const curTrack = s.currentTrack;
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!curTrack) { navigator.mediaSession.metadata = null; return; }
-    try { navigator.mediaSession.metadata = new MediaMetadata({ title: curTrack.name, artist: curTrack.artist, album: curTrack.album || "MusicZ", artwork: curTrack.cover ? [{ src: curTrack.cover, sizes: "300x300", type: "image/jpeg" }] : [] }); } catch {}
+    try {
+      const artwork = curTrack.cover
+        ? [
+            { src: curTrack.cover, sizes: "300x300", type: "image/jpeg" },
+            { src: curTrack.cover, sizes: "512x512", type: "image/jpeg" }
+          ]
+        : [];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: curTrack.name,
+        artist: curTrack.artist,
+        album: curTrack.album || "MusicZ",
+        artwork
+      });
+    } catch {}
   }, [curTrack?.track_id]);
   useEffect(() => {
     if (typeof navigator === "undefined") return;
