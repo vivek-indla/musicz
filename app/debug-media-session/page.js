@@ -17,6 +17,7 @@ export default function DebugMediaSession() {
     const testAudioSrc = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
 
     log(`=== Media Session Diagnostic ===`);
+    log(`User Agent: ${navigator.userAgent}`);
 
     // Check if navigator.mediaSession exists
     if (typeof navigator === "undefined") {
@@ -33,6 +34,11 @@ export default function DebugMediaSession() {
     log("navigator.mediaSession EXISTS");
 
     const ms = navigator.mediaSession;
+    log(`mediaSession object: ${Object.keys(ms).join(", ")}`);
+
+    // Check current state before setting anything
+    log(`Initial metadata: ${ms.metadata?.title || "null"}`);
+    log(`Initial playbackState: ${ms.playbackState || "not set"}`);
 
     // Test setActionHandler exists
     if (typeof ms.setActionHandler !== "function") {
@@ -41,7 +47,7 @@ export default function DebugMediaSession() {
     }
     log("setActionHandler exists");
 
-    // Register handlers with detailed logging
+    // Register handlers with detailed logging - ONLY core handlers, NO seek handlers
     const handlersToTest = ["play", "pause", "previoustrack", "nexttrack"];
     handlersToTest.forEach((name) => {
       try {
@@ -53,12 +59,23 @@ export default function DebugMediaSession() {
           if (name === "nexttrack") log("NEXT track action");
         });
         log(`Handler "${name}" registered successfully`);
+
+        // Verify it was set
+        const currentHandler = ms.getActionHandler?.(name);
+        log(`Handler "${name}" verification: ${currentHandler ? "present" : "MISSING"}`);
       } catch (e) {
         log(`ERROR registering "${name}": ${e.message}`);
       }
     });
 
-    // Set metadata
+    // Verify NO seek handlers are set
+    const seekHandlers = ["seekto", "seekbackward", "seekforward", "skipbackward", "skipforward"];
+    seekHandlers.forEach((name) => {
+      const handler = ms.getActionHandler?.(name);
+      log(`Seek handler "${name}": ${handler ? "PRESENT (should be null)" : "null (correct)"}`);
+    });
+
+    // Set metadata with proper artwork
     try {
       ms.metadata = new MediaMetadata({
         title: "Diagnostic Test Track",
@@ -77,9 +94,10 @@ export default function DebugMediaSession() {
     ms.playbackState = "paused";
     log(`Initial playbackState: paused`);
 
-    // Check current playbackState
+    // Verify state after setting
     log(`Current playbackState: ${ms.playbackState}`);
-    log(`Current metadata title: ${ms.metadata?.title}`);
+    log(`Current metadata title: ${ms.metadata?.title || "null"}`);
+    log(`Current metadata artwork count: ${ms.metadata?.artwork?.length || 0}`);
 
     // Audio event handlers
     audio.addEventListener("play", () => {
@@ -94,12 +112,19 @@ export default function DebugMediaSession() {
       log(`Audio PAUSE event - playbackState set to "paused"`);
     });
 
+    // Auto-start audio to ensure media session is active
+    audio.play().catch(e => log(`Auto-play error: ${e.message}`));
+
+    log(`Audio auto-started`);
+
     // Load test audio
     audio.src = testAudioSrc;
     audio.crossOrigin = "anonymous";
+    audio.loop = true;
 
     // Clean up on unmount
     return () => {
+      log("Cleaning up handlers on unmount");
       handlersToTest.forEach((h) => ms.setActionHandler(h, null));
       audio.pause();
     };
@@ -117,6 +142,8 @@ export default function DebugMediaSession() {
 
       <h2>Expected Controls on Android Lock Screen/Notification</h2>
       <p><strong>Should show:</strong> Previous | Play/Pause | Next</p>
+      <p><strong>Note:</strong> Do NOT show seekbackward/seekforward handlers on Android</p>
+      <p><strong>Critical:</strong> If seek handlers were ever registered, they may have been cached</p>
 
       <h2>Diagnostic Logs</h2>
       <div

@@ -244,10 +244,16 @@ export default function PlayerProvider({ children }) {
       }
     };
 
+    if (curTrack) {
+      console.log('[MediaSession] Setting playbackState to "playing" for active track');
+      ms.playbackState = "playing";
+    }
+
     if (!curTrack) {
       ms.metadata = null;
       ms.playbackState = "paused";
       // Clear all handlers when no track
+      console.log('[MediaSession] Clearing handlers - no track');
       ["play", "pause", "previoustrack", "nexttrack"].forEach(h => setAction(h, null));
       // Pause silent audio when no track to release media session
       if (silentRef.current && !silentRef.current.paused) {
@@ -278,7 +284,9 @@ export default function PlayerProvider({ children }) {
       });
 
       // Set playbackState based on actual play state
-      ms.playbackState = s.isPlaying ? "playing" : "paused";
+      // Note: We set to "playing" when there's a track to ensure Android shows controls
+      // The silent audio loop keeps the session alive even when YouTube is paused
+      ms.playbackState = "playing";
 
       const cur = () => yt.current?.getCurrentTime?.() || 0;
 
