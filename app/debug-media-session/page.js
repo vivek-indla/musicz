@@ -47,7 +47,22 @@ export default function DebugMediaSession() {
     }
     log("setActionHandler exists");
 
-    // Register handlers with detailed logging - ONLY core handlers, NO seek handlers
+    // ===== CORRECT INITIALIZATION SEQUENCE =====
+
+    // Step 1: Assign audio source
+    audio.src = testAudioSrc;
+    log(`Audio source assigned: ${testAudioSrc}`);
+
+    // Step 2: Configure crossOrigin and loop
+    audio.crossOrigin = "anonymous";
+    audio.loop = true;
+    log(`Audio configured: crossOrigin=anonymous, loop=true`);
+
+    // Step 3: Call load() to start loading
+    audio.load();
+    log(`Audio.load() called`);
+
+    // Step 4: Register Media Session handlers - ONLY core handlers, NO seek handlers
     const handlersToTest = ["play", "pause", "previoustrack", "nexttrack"];
     handlersToTest.forEach((name) => {
       try {
@@ -59,23 +74,12 @@ export default function DebugMediaSession() {
           if (name === "nexttrack") log("NEXT track action");
         });
         log(`Handler "${name}" registered successfully`);
-
-        // Verify it was set
-        const currentHandler = ms.getActionHandler?.(name);
-        log(`Handler "${name}" verification: ${currentHandler ? "present" : "MISSING"}`);
       } catch (e) {
         log(`ERROR registering "${name}": ${e.message}`);
       }
     });
 
-    // Verify NO seek handlers are set
-    const seekHandlers = ["seekto", "seekbackward", "seekforward", "skipbackward", "skipforward"];
-    seekHandlers.forEach((name) => {
-      const handler = ms.getActionHandler?.(name);
-      log(`Seek handler "${name}": ${handler ? "PRESENT (should be null)" : "null (correct)"}`);
-    });
-
-    // Set metadata with proper artwork
+    // Step 5: Set valid MediaMetadata
     try {
       ms.metadata = new MediaMetadata({
         title: "Diagnostic Test Track",
@@ -90,16 +94,11 @@ export default function DebugMediaSession() {
       log(`ERROR setting MediaMetadata: ${e.message}`);
     }
 
-    // Set initial playback state
+    // Step 6: Set initial playbackState
     ms.playbackState = "paused";
     log(`Initial playbackState: paused`);
 
-    // Verify state after setting
-    log(`Current playbackState: ${ms.playbackState}`);
-    log(`Current metadata title: ${ms.metadata?.title || "null"}`);
-    log(`Current metadata artwork count: ${ms.metadata?.artwork?.length || 0}`);
-
-    // Audio event handlers
+    // Audio event handlers - update playbackState based on actual audio events
     audio.addEventListener("play", () => {
       setIsPlaying(true);
       ms.playbackState = "playing";
@@ -112,15 +111,31 @@ export default function DebugMediaSession() {
       log(`Audio PAUSE event - playbackState set to "paused"`);
     });
 
-    // Auto-start audio to ensure media session is active
-    audio.play().catch(e => log(`Auto-play error: ${e.message}`));
+    // Diagnostic info: Audio readyState, currentSrc, paused status
+    audio.addEventListener("loadstart", () => {
+      log(`Audio loadstart - readyState: ${audio.readyState}`);
+    });
 
-    log(`Audio auto-started`);
+    audio.addEventListener("canplay", () => {
+      log(`Audio canplay - readyState: ${audio.readyState}, currentSrc: ${audio.currentSrc || "empty"}, paused: ${audio.paused}`);
+    });
 
-    // Load test audio
-    audio.src = testAudioSrc;
-    audio.crossOrigin = "anonymous";
-    audio.loop = true;
+    audio.addEventListener("error", (e) => {
+      log(`Audio ERROR: ${audio.error?.message || "unknown error"}`);
+    });
+
+    // Step 7: Manual Play button will trigger playback after user interaction
+    log(`Audio initialized - click Play button to start`);
+
+    // Verify state after setup
+    log(`Current playbackState: ${ms.playbackState}`);
+    log(`Current metadata title: ${ms.metadata?.title || "null"}`);
+    log(`Current metadata artwork count: ${ms.metadata?.artwork?.length || 0}`);
+
+    // Audio readyState diagnostics
+    audio.addEventListener("loadedmetadata", () => {
+      log(`Audio loadedmetadata - readyState: ${audio.readyState}, duration: ${audio.duration}`);
+    });
 
     // Clean up on unmount
     return () => {
