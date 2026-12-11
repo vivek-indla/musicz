@@ -324,7 +324,7 @@ export default function PlayerProvider({ children }) {
     } catch (e) {
       console.error('[MediaSession] Error in handler setup:', e);
     }
-  }, [curTrack?.track_id, s.isPlaying, load]);
+  }, [curTrack?.track_id, load]);
 
   // Silent audio loop to keep media session alive on Android/Chrome for lock screen and home screen controls
   // This is required for Android to show media controls on lock screen and home screen
