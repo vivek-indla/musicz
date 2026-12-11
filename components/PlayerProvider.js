@@ -228,6 +228,9 @@ export default function PlayerProvider({ children }) {
 
     const ms = navigator.mediaSession;
 
+    // Diagnostic logging
+    console.log('[MediaSession] Effect running, track:', curTrack?.track_id || 'none');
+
     // Helper to set action handlers safely
     const setAction = (name, handler) => {
       if (!handler) {
@@ -235,7 +238,9 @@ export default function PlayerProvider({ children }) {
       } else {
         try {
           ms.setActionHandler(name, handler);
-        } catch {}
+        } catch (e) {
+          console.error(`[MediaSession] Error setting ${name}:`, e);
+        }
       }
     };
 
@@ -296,7 +301,12 @@ export default function PlayerProvider({ children }) {
           load(queue[queueIndex + 1], queue, queueIndex + 1, false, true);
         }
       });
-    } catch {}
+
+      // Diagnostic: verify handlers are set
+      console.log('[MediaSession] Handlers set, metadata title:', curTrack?.name);
+    } catch (e) {
+      console.error('[MediaSession] Error in handler setup:', e);
+    }
   }, [curTrack?.track_id, s.isPlaying, load]);
 
   // Silent audio loop to keep media session alive on Android/Chrome for lock screen and home screen controls
