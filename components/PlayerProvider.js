@@ -243,7 +243,7 @@ export default function PlayerProvider({ children }) {
       ms.metadata = null;
       ms.playbackState = "paused";
       // Clear all handlers when no track
-      ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward", "skipbackward", "skipforward"].forEach(h => setAction(h, null));
+      ["play", "pause", "previoustrack", "nexttrack"].forEach(h => setAction(h, null));
       // Pause silent audio when no track to release media session
       if (silentRef.current && !silentRef.current.paused) {
         silentRef.current.pause();
@@ -281,6 +281,9 @@ export default function PlayerProvider({ children }) {
       // Using inline handlers that read from stateRef to always have current state
       setAction("play", () => yt.current?.playVideo?.());
       setAction("pause", () => yt.current?.pauseVideo?.());
+      // Note: We do NOT register seekbackward/seekforward handlers on Android because
+      // doing so causes Android lock screen to hide nexttrack/previoustrack buttons
+      // See: https://issues.chromium.org/issues/513785859
       setAction("previoustrack", () => {
         const { queueIndex, queue } = stateRef.current;
         if (queueIndex > 0 && queue[queueIndex - 1]) {
@@ -293,13 +296,6 @@ export default function PlayerProvider({ children }) {
           load(queue[queueIndex + 1], queue, queueIndex + 1, false, true);
         }
       });
-      setAction("seekto", (d) => d && d.seekTime != null && seek(d.seekTime));
-      setAction("seekbackward", (d) => seek(Math.max(0, cur() - (d?.seekOffset || 10))));
-      setAction("seekforward", (d) => seek(cur() + (d?.seekOffset || 10)));
-
-      // Older API names that some Android versions use
-      setAction("skipbackward", (d) => seek(Math.max(0, cur() - (d?.seekOffset || 10))));
-      setAction("skipforward", (d) => seek(cur() + (d?.seekOffset || 10)));
     } catch {}
   }, [curTrack?.track_id, s.isPlaying, load]);
 
