@@ -244,11 +244,6 @@ export default function PlayerProvider({ children }) {
       }
     };
 
-    if (curTrack) {
-      console.log('[MediaSession] Setting playbackState to "playing" for active track');
-      ms.playbackState = "playing";
-    }
-
     if (!curTrack) {
       ms.metadata = null;
       ms.playbackState = "paused";
