@@ -258,14 +258,18 @@ export default function PlayerProvider({ children }) {
 
     try {
       // Build artwork array with multiple sizes for Android media session
-      let artwork = [];
+      // Android requires at least one artwork item for the media session to be valid
+      // Use the fallback icon as a base, then add cover art if available
+      const artwork = [
+        { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }
+      ];
+
       if (curTrack.cover) {
-        // Add multiple sizes - Android needs different sizes for different contexts
-        artwork = [
-          { src: curTrack.cover, sizes: "96x96", type: "image/jpeg", purpose: "small" },
-          { src: curTrack.cover, sizes: "300x300", type: "image/jpeg", purpose: "any" },
-          { src: curTrack.cover, sizes: "512x512", type: "image/jpeg", purpose: "any" }
-        ];
+        // Add cover art - extract the actual size from the URL
+        // iTunes URLs contain the size in the filename (e.g., "600x600bb")
+        const m = curTrack.cover.match(/(\d+)x(\d+)/);
+        const sizes = m ? `${m[1]}x${m[2]}` : "any";
+        artwork.push({ src: curTrack.cover, sizes, type: "image/jpeg", purpose: "any" });
       }
 
       ms.metadata = new MediaMetadata({
@@ -275,23 +279,47 @@ export default function PlayerProvider({ children }) {
         artwork
       });
 
+      // Set playbackState based on actual play state
+      // Android uses this to display play/pause button on lock screen
       ms.playbackState = s.isPlaying ? "playing" : "paused";
     } catch {}
   }, [curTrack?.track_id, s.isPlaying]);
 
-  // Silent audio loop to keep media session alive
+  // Silent audio loop to keep media session alive on Android/Chrome for lock screen and home screen controls
+  // This is required for Android to show media controls on lock screen and home screen
   useEffect(() => {
     if (typeof navigator === "undefined") return;
 
+    // Create silent audio element once
     if (!silentRef.current) {
       const a = new Audio(SILENT);
       a.loop = true;
+      // The WAV file is completely silent (all zeros), so no need to mute
       silentRef.current = a;
     }
 
-    if (s.isPlaying) silentRef.current.play().catch(() => {});
-    else silentRef.current.pause();
-  }, [s.isPlaying]);
+    // Start the silent audio when there's a track to keep the media session active
+    // This is required for Android/Chrome to recognize the media session for lock screen controls
+    const audio = silentRef.current;
+    if (s.currentTrack) {
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
+    } else {
+      audio.pause();
+    }
+  }, [s.currentTrack?.track_id]);
+
+  // Cleanup silent audio on unmount
+  useEffect(() => {
+    return () => {
+      if (silentRef.current) {
+        try {
+          silentRef.current.pause();
+        } catch {}
+      }
+    };
+  }, []);
 
   const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify }), []);
   const value = useMemo(() => ({ ...s, ...actions }), [s]);

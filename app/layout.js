@@ -6,6 +6,7 @@ import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
 import ThemeToggle from "@/components/ThemeToggle";
 import LockScreenPlayer from "@/components/LockScreenPlayer";
+import InstallPrompt from "@/components/InstallPrompt";
 const inter=Inter({subsets:["latin"],variable:"--font-inter"});
 export const metadata={title:"MusicZ",description:"Music that moves your mood",appleWebApp:{capable:true,title:"MusicZ",statusBarStyle:"default"},manifest:"/manifest.json"};
 export const viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#e2563b"};
@@ -31,6 +32,7 @@ export default function RootLayout({children}){
       </div>
       <ThemeToggle/>
       <LockScreenPlayer />
+      <InstallPrompt />
       <main className="md:ml-56 p-4 pt-[4.5rem] md:p-8 pb-64 md:pb-64 min-h-screen overflow-x-hidden">{children}</main>
       <Player/><BottomNav/>
     </PlayerProvider>
