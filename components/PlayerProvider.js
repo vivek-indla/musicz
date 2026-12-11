@@ -85,6 +85,26 @@ export default function PlayerProvider({ children }) {
   const stateRef = useRef(s); stateRef.current = s;
 
   const load = useCallback(async (track, queue, idx, arc = false, auto = false) => {
+    // Start the silent media element synchronously from the same user gesture that
+    // starts a track. Creating/playing it later in a React effect can be rejected
+    // by mobile autoplay policy, leaving Android without a stable media session.
+    try {
+      if (!silentRef.current) {
+        const audio = new Audio(SILENT);
+        audio.loop = true;
+        audio.preload = "auto";
+        silentRef.current = audio;
+      }
+      if (silentRef.current.paused) {
+        const keepAlive = silentRef.current.play();
+        if (keepAlive && typeof keepAlive.catch === "function") keepAlive.catch((error) => {
+          console.warn("[MediaSession] Silent session audio could not start:", error);
+        });
+      }
+    } catch (error) {
+      console.warn("[MediaSession] Could not initialize silent session audio:", error);
+    }
+
     const tok = ++tokRef.current; // the newest pick always wins
     autoRef.current = auto || !!arc; // journeys and automatic changes may skip songs that can't be played
     setS((o) => ({ ...o, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0, loading: true, isPlaying: false })); setTime(0);
