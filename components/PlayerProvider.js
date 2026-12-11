@@ -292,8 +292,22 @@ export default function PlayerProvider({ children }) {
 
       // Set action handlers for media controls
       // Using inline handlers that read from stateRef to always have current state
-      setAction("play", () => yt.current?.playVideo?.());
-      setAction("pause", () => yt.current?.pauseVideo?.());
+      setAction("play", () => {
+        try {
+          console.log('[MediaSession] Play handler called');
+          yt.current?.playVideo?.();
+        } catch (e) {
+          console.error('[MediaSession] Play error:', e);
+        }
+      });
+      setAction("pause", () => {
+        try {
+          console.log('[MediaSession] Pause handler called');
+          yt.current?.pauseVideo?.();
+        } catch (e) {
+          console.error('[MediaSession] Pause error:', e);
+        }
+      });
       // Note: We do NOT register seekbackward/seekforward handlers on Android because
       // doing so causes Android lock screen to hide nexttrack/previoustrack buttons
       // See: https://issues.chromium.org/issues/513785859
