@@ -78,7 +78,7 @@ async function resolveId(track) {
 
 export default function PlayerProvider({ children }) {
   const yt = useRef(null), ready = useRef(false), pending = useRef(null), favsRef = useRef(null), wrapRef = useRef(null), tokRef = useRef(0), autoRef = useRef(false), loadedAt = useRef(0), advRef = useRef(0), altsRef = useRef([]), silentRef = useRef(null), sleepRef = useRef({ t: null, f: null }), cancelRef = useRef(new Set());
-  const [s, setS] = useState({ currentTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null, loading: false });
+  const [s, setS] = useState({ currentTrack: null, prevTrack: null, isPlaying: false, duration: 0, volume: 80, queue: [], queueIndex: 0, arc: false, queueLoading: false, notice: "", finished: 0, sleep: null, loading: false });
   const [time, setTime] = useState(0);
   const [toast, setToast] = useState(""); const toastT = useRef(null);
   const upd = (p) => setS((o) => ({ ...o, ...p }));
@@ -87,7 +87,7 @@ export default function PlayerProvider({ children }) {
   const load = useCallback(async (track, queue, idx, arc = false, auto = false) => {
     const tok = ++tokRef.current; // the newest pick always wins
     autoRef.current = auto || !!arc; // journeys and automatic changes may skip songs that can't be played
-    setS((o) => ({ ...o, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0, loading: true, isPlaying: false })); setTime(0);
+    setS((o) => ({ ...o, prevTrack: o.currentTrack, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0, loading: true, isPlaying: false })); setTime(0);
     try { yt.current?.stopVideo?.(); } catch {} // silence the old song right away so the sound always matches the banner
     pending.current = null; altsRef.current = [];
     // Cancel any previous inflight requests that might still be pending
@@ -117,17 +117,42 @@ export default function PlayerProvider({ children }) {
   const playSmart = async (track) => {
     load(track, [track], 0, false); // start right away, then fill the queue in the background
     upd({ queueLoading: true });
-    const same = () => stateRef.current.currentTrack?.track_id === track.track_id;
     try {
       const base = await getFavs();
       const favs = [...new Set([...base, ...tasteArtists(3)])].slice(0, 3);
       const local = relatedLocal(track, favs, localSongs);
-      if (same()) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...local] }));
+
+      // Get history to track played songs (use name|artist keys to match what journey API returns)
+      const { getHistory } = await import('@/lib/taste');
+      const history = getHistory ? getHistory() : [];
+      const playedNames = new Set(history.map((t) => (t.name + t.artist).toLowerCase()));
+      const userQueuedPlayed = stateRef.current.queue.filter((t) => t.userQueued).map((t) => (t.name + t.artist).toLowerCase());
+
+      // Fetch related tracks
       const qs = new URLSearchParams({ artist: track.artist || "", release: track.release_id || "", album_id: track.album_id || "", favs: favs.join("|") });
       const d = await (await fetch(`/api/related?${qs}`)).json();
-      if (same()) setS((o) => ({ ...o, queue: [track, ...o.queue.filter((t) => t.userQueued), ...dedupe([...(d.tracks || []), ...local].filter((t) => t.track_id !== track.track_id))] }));
-    } catch {}
-    if (same()) upd({ queueLoading: false });
+
+      // Build queue with prioritization
+      const allTracks = dedupe([...(d.tracks || []), ...local]);
+
+      // Filter out already played songs
+      const freshTracks = allTracks.filter((t) => {
+        const k = (t.name + t.artist).toLowerCase();
+        return !playedNames.has(k) && !userQueuedPlayed.includes(k) && t.track_id !== track.track_id;
+      });
+
+      // Prioritize: same album > same language > same artist > favourite artists > everything else
+      const sameAlbumTracks = freshTracks.filter((t) => t.album === track.album || (t.album_id && t.album_id === track.album_id));
+      const sameLangTracks = freshTracks.filter((t) => t.lang === track.lang && !sameAlbumTracks.includes(t));
+      const favArtistTracks = freshTracks.filter((t) => favs.some((f) => t.artist?.toLowerCase().includes(f.toLowerCase())) && !sameAlbumTracks.includes(t) && !sameLangTracks.includes(t));
+      const otherTracks = freshTracks.filter((t) => !sameAlbumTracks.includes(t) && !sameLangTracks.includes(t) && !favArtistTracks.includes(t));
+
+      const queue = [track, ...stateRef.current.queue.filter((t) => t.userQueued), ...sameAlbumTracks, ...sameLangTracks, ...favArtistTracks, ...otherTracks].slice(0, 12);
+      setS((o) => ({ ...o, queue }));
+      upd({ queueLoading: false });
+    } catch {
+      upd({ queueLoading: false });
+    }
   };
   const setQueue = (queue, arc) => upd(arc === undefined ? { queue } : { queue, arc });
   const play = (track, queue = [track], idx = 0, arc) => { const c = stateRef.current; load(track, queue, idx, arc === undefined ? (queue === c.queue || queue === c.arc?.journey?.tracks ? c.arc : false) : arc); };
@@ -206,6 +231,7 @@ export default function PlayerProvider({ children }) {
         const pl = yt.current;
         if (ready.current && stateRef.current.isPlaying && typeof pl?.getCurrentTime === "function") {
           const pos = pl.getCurrentTime();
+          setTime(pos);
           const dur = pl.getDuration?.() || 0;
           if (dur > 0 && "mediaSession" in navigator) {
             try {
@@ -279,9 +305,7 @@ export default function PlayerProvider({ children }) {
       });
 
       // Set playbackState based on actual play state
-      // Note: We set to "playing" when there's a track to ensure Android shows controls
-      // The silent audio loop keeps the session alive even when YouTube is paused
-      ms.playbackState = "playing";
+      ms.playbackState = stateRef.current.isPlaying ? "playing" : "paused";
 
       const cur = () => yt.current?.getCurrentTime?.() || 0;
 
@@ -324,7 +348,7 @@ export default function PlayerProvider({ children }) {
     } catch (e) {
       console.error('[MediaSession] Error in handler setup:', e);
     }
-  }, [curTrack?.track_id, load]);
+  }, [curTrack?.track_id, s.isPlaying, load]);
 
   // Silent audio loop to keep media session alive on Android/Chrome for lock screen and home screen controls
   // This is required for Android to show media controls on lock screen and home screen
@@ -364,7 +388,7 @@ export default function PlayerProvider({ children }) {
   const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify }), []);
   const value = useMemo(() => ({ ...s, ...actions }), [s]);
   return (
-    <ActCtx.Provider value={actions}><IdCtx.Provider value={s.currentTrack?.track_id || null}><TimeCtx.Provider value={time}><Ctx.Provider value={value}>
+    <ActCtx.Provider value={actions}><IdCtx.Provider value={s.currentTrack?.track_id || s.prevTrack?.track_id || null}><TimeCtx.Provider value={time}><Ctx.Provider value={value}>
       {children}
       <div ref={wrapRef} style={{ position: "fixed", width: 1, height: 1, opacity: 0, top: -9999 }} aria-hidden="true" />
       {toast && <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-40 md:bottom-28 z-[80] bg-fg text-bg px-4 py-2 rounded-full text-sm font-medium border-2 border-line">{toast}</div>}
