@@ -6,12 +6,24 @@ import Cover from "./Cover";
 import SongMenu from "./SongMenu";
 import { Play, Heart } from "./icons";
 import { fmt, moodInfo } from "@/lib/moods";
-function SongCard({ track, queue, index = 0, liked, onLike, smart = true }) {
+function SongCard({ track, queue, index = 0, liked, onLike, smart = true, isHistory = false }) {
   const a = useActions(), curId = useCurrentId();
   const active = curId === track.track_id;
   const m = moodInfo(track.mood_tags);
+  // When queue is provided and we're in history context, play from current position
+  // Otherwise, if smart is true, use playSmart for related songs
+  const handlePlay = () => {
+    if (isHistory && queue && queue.length > 0) {
+      // Play from current position in the history queue
+      a.play(track, queue, index);
+    } else if (smart) {
+      a.playSmart(track);
+    } else {
+      a.play(track, queue || [track], index);
+    }
+  };
   return <div className="glass p-3 flex gap-3 items-center group" style={{ borderLeft: `10px solid ${m.color}` }}>
-    <button onClick={() => (smart ? a.playSmart(track) : a.play(track, queue || [track], index))} aria-label={`Play ${track.name}`} className="relative w-16 h-16 shrink-0 rounded-xl border-2 border-line overflow-hidden">
+    <button onClick={handlePlay} aria-label={`Play ${track.name}`} className="relative w-16 h-16 shrink-0 rounded-xl border-2 border-line overflow-hidden">
       <Cover track={track} />
       <span className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white transition ${active ? "opacity-100 pulse-ring" : "opacity-0 group-hover:opacity-100"}`}><Play /></span>
     </button>
@@ -23,7 +35,7 @@ function SongCard({ track, queue, index = 0, liked, onLike, smart = true }) {
     </div>
     {track.duration > 0 && <span className="text-xs text-mute">{fmt(track.duration)}</span>}
     {onLike && <button onClick={() => onLike(track)} aria-label="Like"><Heart on={liked} /></button>}
-    <SongMenu track={track} className="opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" />
+    <SongMenu track={track} isHistory={isHistory} onRemove={(id) => a.removeFromHistory(id)} className="opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" />
   </div>;
 }
 export default memo(SongCard);

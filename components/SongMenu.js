@@ -6,7 +6,7 @@ import { useActions } from "./PlayerProvider";
 import { supabase, getUser } from "@/lib/supabase";
 const Dots = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>;
 const item = "block w-full text-left px-3 py-2 rounded-lg hover:bg-soft text-sm";
-export default function SongMenu({ track, className = "" }) {
+export default function SongMenu({ track, className = "", isHistory = false, onRemove = null }) {
   const a = useActions(), router = useRouter();
   const btn = useRef(null), box = useRef(null);
   const [pos, setPos] = useState(null), [view, setView] = useState("main"), [pls, setPls] = useState(null);
@@ -51,6 +51,9 @@ export default function SongMenu({ track, className = "" }) {
               <button role="menuitem" className={item} onClick={showPlaylists}>♫ Add to playlist</button>
               {track.album_id && <button role="menuitem" className={item} onClick={() => go(`/album/${track.album_id}`)}>💿 Go to album</button>}
               {artist && <button role="menuitem" className={item} onClick={() => go(`/artist?name=${encodeURIComponent(artist)}`)}>🎤 Go to artist</button>}
+              {isHistory && onRemove && (
+                <button role="menuitem" className={item} onClick={() => { onRemove(track.track_id); close(); }}>🗑 Remove from history</button>
+              )}
             </>
           ) : (
             <div className="max-h-56 overflow-y-auto">

@@ -98,7 +98,7 @@ export default function SearchPage() {
           </div>
           <div className="space-y-3">
             {recentlyPlayed.map((t, i) => (
-              <SongCard key={t.track_id + i} track={t} queue={recentlyPlayed} index={i} liked={liked[t.track_id]} onLike={like} />
+              <SongCard key={t.track_id + i} track={t} queue={recentlyPlayed} index={i} liked={liked[t.track_id]} onLike={like} isHistory />
             ))}
           </div>
         </div>

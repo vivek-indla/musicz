@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { relatedLocal, dedupe } from "@/lib/moods";
-import { recordPlay, tasteArtists } from "@/lib/taste";
+import { recordPlay, removeFromHistory, tasteArtists } from "@/lib/taste";
 import localSongs from "@/data/moods.json";
 
 // Separate contexts so the 500ms clock does not re-render every song card
@@ -105,7 +105,7 @@ export default function PlayerProvider({ children }) {
     altsRef.current = [...(r.alts || [])];
     loadedAt.current = Date.now();
     if (ready.current && typeof yt.current?.loadVideoById === "function") { yt.current.loadVideoById(r.id); yt.current.setVolume?.(stateRef.current.volume); } else pending.current = r.id;
-    recordPlay(track);
+    recordPlay(track, arc);
     queue.slice(idx + 1, idx + 2).forEach((t) => resolveId(t).catch(() => {})); // warm up the next songs so changes are instant
   }, []);
 
@@ -392,7 +392,7 @@ export default function PlayerProvider({ children }) {
     };
   }, []);
 
-  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify }), []);
+  const actions = useMemo(() => ({ play, playSmart, jump, next, prev, toggle, seek, setVolume, setQueue, setSleep, playNext, addToQueue, notify, removeFromHistory }), []);
   const value = useMemo(() => ({ ...s, ...actions }), [s]);
   return (
     <ActCtx.Provider value={actions}><IdCtx.Provider value={s.currentTrack?.track_id || s.prevTrack?.track_id || null}><TimeCtx.Provider value={time}><Ctx.Provider value={value}>
