@@ -204,22 +204,29 @@ export default function PlayerProvider({ children }) {
       wrapRef.current.innerHTML = "";
       const el = document.createElement("div"); wrapRef.current.appendChild(el);
       const looksRight = () => { try { const t = stateRef.current.currentTrack, vd = player.getVideoData?.(); return !t || !vd?.title || titleMatches(vd.title, t.name); } catch { return true; } };
-      player = new window.YT.Player(el, { height: "1", width: "1", playerVars: { playsinline: 1, rel: 0 }, events: {
-        onReady: () => { if (cancelled) return; yt.current = player; ready.current = true;
-          if (pending.current) { player.loadVideoById(pending.current); player.setVolume?.(stateRef.current.volume); pending.current = null; } },
-        onError: () => { // try a backup video first
-          const alt = altsRef.current.shift();
-          if (alt && player?.loadVideoById) { player.loadVideoById(alt); return; }
-          const name = stateRef.current.currentTrack?.name || "this song";
-          if (autoRef.current) { notify(`Skipped "${name}" (couldn't play it)`); atEnd(); }
-          else upd({ isPlaying: false, loading: false, notice: `Couldn't play "${name}". Try another song.` });
-        },
-        onStateChange: (e) => { if (cancelled) return; const S = window.YT.PlayerState;
-          if (e.data === S.PLAYING) {
-            if (!looksRight() && altsRef.current.length) { player.loadVideoById(altsRef.current.shift()); return; } // wrong video: use a backup
-            upd({ isPlaying: true, loading: false, duration: player.getDuration() });
-          } else if (e.data === S.PAUSED) upd({ isPlaying: false });
-          else if (e.data === S.ENDED) { if (Date.now() - loadedAt.current < 1500) return; atEnd(); } } } });
+      const YTState = window.YT?.PlayerState;
+      try {
+        player = new window.YT.Player(el, { height: "1", width: "1", playerVars: { playsinline: 1, rel: 0 }, events: {
+          onReady: () => { if (cancelled) return; yt.current = player; ready.current = true;
+            if (pending.current) { player.loadVideoById(pending.current); player.setVolume?.(stateRef.current.volume); pending.current = null; } },
+          onError: (e) => { // try a backup video first
+            console.error('[YT Player] Error:', e.data);
+            const alt = altsRef.current.shift();
+            if (alt && player?.loadVideoById) { player.loadVideoById(alt); return; }
+            const name = stateRef.current.currentTrack?.name || "this song";
+            if (autoRef.current) { notify(`Skipped "${name}" (couldn't play it)`); atEnd(); }
+            else upd({ isPlaying: false, loading: false, notice: `Couldn't play "${name}". Try another song.` });
+          },
+          onStateChange: (e) => { if (cancelled || !YTState) return;
+            if (e.data === YTState.PLAYING) {
+              if (!looksRight() && altsRef.current.length) { player.loadVideoById(altsRef.current.shift()); return; } // wrong video: use a backup
+              upd({ isPlaying: true, loading: false, duration: player.getDuration() });
+            } else if (e.data === YTState.PAUSED) upd({ isPlaying: false });
+            else if (e.data === YTState.ENDED) { if (Date.now() - loadedAt.current < 1500) return; atEnd(); } } } });
+      } catch (e) {
+        console.error('[YT Player] Failed to create player:', e);
+        notify("Failed to initialize YouTube player. Try refreshing.");
+      }
     };
     if (window.YT?.Player) create();
     else {
@@ -348,7 +355,7 @@ export default function PlayerProvider({ children }) {
     } catch (e) {
       console.error('[MediaSession] Error in handler setup:', e);
     }
-  }, [curTrack?.track_id, s.isPlaying, load]);
+  }, [curTrack?.track_id, load]);
 
   // Silent audio loop to keep media session alive on Android/Chrome for lock screen and home screen controls
   // This is required for Android to show media controls on lock screen and home screen

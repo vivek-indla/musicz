@@ -28,7 +28,18 @@ export default function MoodShuffle() {
   const sug = timeSuggestion();
 
   useEffect(() => {
-    if (p.arc?.journey && !p.finished) { setJourney(p.arc.journey); setStage("live"); return; }
+    // Sync with player state - restore journey from player if available on initial load
+    // This handles page refreshes mid-journey
+    // Use a stable key: first and last track IDs plus track count
+    const playerJourneyKey = p.arc?.journey ? p.arc.journey.tracks?.[0]?.track_id + '-' + p.arc.journey.tracks?.slice(-1)[0]?.track_id + '-' + (p.arc.journey.tracks?.length || 0) : null;
+    const localJourneyKey = journey ? journey.tracks?.[0]?.track_id + '-' + journey.tracks?.slice(-1)[0]?.track_id + '-' + (journey.tracks?.length || 0) : null;
+
+    if (!journey && p.arc?.journey && !p.finished) {
+      setJourney(p.arc.journey);
+      setStage("live");
+    }
+  }, [p.arc?.journey?.tracks?.length, p.finished, journey]);
+  useEffect(() => {
     try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s?.tracks?.length) setSaved(s); } catch {}
   }, []);
   useEffect(() => { // remember progress so the journey can be continued later
@@ -133,11 +144,11 @@ export default function MoodShuffle() {
     </PageFade>
   );
 
-  const { tracks } = journey;
-  const cur = p.currentTrack && p.currentTrack.w !== undefined ? p.currentTrack : tracks[Math.min(p.queueIndex, tracks.length - 1)];
+  const { tracks } = journey || { tracks: [] };
+  const cur = (p.currentTrack && p.currentTrack.w !== undefined) ? p.currentTrack : (tracks[p.queueIndex]);
   const idx = Math.max(0, tracks.findIndex((t) => t.track_id === cur?.track_id));
-  const A = MOOD_DEFS[journey.from], B = MOOD_DEFS[journey.to], w = cur?.w ?? 0;
-  const bg = mixColor(A.color, B.color, w);
+  const A = MOOD_DEFS[journey?.from], B = MOOD_DEFS[journey?.to], w = cur?.w ?? 0;
+  const bg = (A && B) ? mixColor(A.color, B.color, w) : "rgb(108, 92, 231)";
 
   if (stage === "done") {
     const lift = feelAfter ? feelAfter - journey.feelBefore : null;

@@ -16,40 +16,47 @@ export default function LockScreenPlayer() {
   const [visible, setVisible] = useState(false);
   const lastInteractionRef = useRef(Date.now());
   const isStandaloneRef = useRef(false);
-  const isPlayingRef = useRef(false);
 
-  // Check if running in standalone/popup mode (installed PWA)
+  // Check if running in standalone mode (installed PWA)
   useEffect(() => {
-    isStandaloneRef.current = window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true ||
-      document.referrer.includes('app://');
+    if (typeof window === "undefined") return;
+    try {
+      isStandaloneRef.current = window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true ||
+        document.referrer.includes('app://');
+    } catch (e) {
+      isStandaloneRef.current = false;
+    }
   }, []);
 
-  // Track play state for visibility behavior
+  // Show/hide player based on track and visibility state
   useEffect(() => {
-    isPlayingRef.current = p.isPlaying;
-  }, [p.isPlaying]);
-
-  // Show player when there's a track playing in standalone mode
-  // Also show when playing in background (for lock screen integration)
-  useEffect(() => {
-    const shouldShow = p.currentTrack && (isStandaloneRef.current || document.hidden);
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const shouldShow = p.currentTrack && (isStandaloneRef.current || isHidden);
 
     if (!shouldShow) {
       setVisible(false);
       return;
     }
+
+    // Auto-hide when paused and in background (lock screen behavior)
+    if (!isStandaloneRef.current || isHidden || p.isPlaying) {
+      setVisible(true);
+      return;
+    }
+
+    // If playing in standalone mode in background, hide when paused
+    if (!p.isPlaying && !isHidden) {
+      setVisible(false);
+      return;
+    }
+
     setVisible(true);
   }, [p.currentTrack, p.isPlaying]);
 
-  if (!visible) return null;
-
-  const t = p.currentTrack;
-  const pct = p.duration ? Math.min(100, (time / p.duration) * 100) : 0;
-
-  // Auto-hide when paused and in background (lock screen behavior)
+  // Handle visibility change for auto-hide
   useEffect(() => {
-    if (!isStandaloneRef.current || document.hidden) return;
+    if (!isStandaloneRef.current || typeof document === 'undefined') return;
 
     const handleVisibilityChange = () => {
       if (document.hidden && !p.isPlaying) {
@@ -60,6 +67,11 @@ export default function LockScreenPlayer() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [p.isPlaying]);
+
+  if (!visible) return null;
+
+  const t = p.currentTrack;
+  const pct = p.duration ? Math.min(100, (time / p.duration) * 100) : 0;
 
   return (
     <div className="fixed top-0 left-0 right-0 z-40 bg-bg border-b-2 border-line pt-safe pb-safe">
