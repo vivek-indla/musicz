@@ -1,11 +1,10 @@
 "use client";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import PageFade from "@/components/PageFade";
 import SearchBar from "@/components/SearchBar";
 import SongCard from "@/components/SongCard";
 import AlbumCard from "@/components/AlbumCard";
 import SkeletonCard from "@/components/SkeletonCard";
-import TrackTile from "@/components/TrackTile";
 import { supabase, getUser } from "@/lib/supabase";
 import { recent } from "@/lib/taste";
 
@@ -20,12 +19,20 @@ export default function SearchPage() {
   const [liked, setLiked] = useState({});
   const [likedTracks, setLikedTracks] = useState([]);
   const [recentlyPlayed, setRecentlyPlayed] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const reqId = useRef(0), qRef = useRef("");
 
   // Load recently played songs from history
-  useEffect(() => {
-    setRecentlyPlayed(recent(10));
+  const loadHistory = useCallback(() => {
+    setRecentlyPlayed(recent(20));
   }, []);
+
+  useEffect(() => {
+    loadHistory();
+    // Listen for changes to history
+    window.addEventListener('musicz:history-updated', loadHistory);
+    return () => window.removeEventListener('musicz:history-updated', loadHistory);
+  }, [loadHistory]);
 
   // Load liked tracks
   useEffect(() => {
@@ -55,6 +62,13 @@ export default function SearchPage() {
   };
   const pickLang = (l) => { setLang(l); run(qRef.current, l); };
 
+  const handleSearchChange = (q) => {
+    setSearchQuery(q);
+    if (q) {
+      run(q);
+    }
+  };
+
   const like = async (t) => {
     const u = await getUser();
     if (!u) return alert("Log in to like songs");
@@ -65,30 +79,47 @@ export default function SearchPage() {
 
   return (
     <PageFade>
-      <SearchBar onSearch={(q) => run(q)} />
-      {/* Recently played and liked songs */}
-      {(recentlyPlayed.length > 0 || likedTracks.length > 0) && (
+      <SearchBar onSearch={handleSearchChange} value={searchQuery} />
+      {/* Recently played songs - shown when search is empty */}
+      {!searchQuery && recentlyPlayed.length > 0 && (
         <div className="mt-3">
-          <h3 className="text-xs text-mute mb-2">Recent</h3>
-          {recentlyPlayed.length > 0 && (
-            <div className="flex gap-3 overflow-x-auto pb-3">
-              {recentlyPlayed.map((t, i) => (
-                <TrackTile key={t.track_id + i} track={t} />
-              ))}
-            </div>
-          )}
-          {likedTracks.length > 0 && (
-            <div className="flex gap-3 overflow-x-auto pb-3 mt-3">
-              {likedTracks.slice(0, 5).map((t, i) => (
-                <TrackTile key={t.track_id + '-liked-' + i} track={t} />
-              ))}
-            </div>
-          )}
+          <div className="flex justify-between items-center mb-3">
+            <h3 className="text-xs text-mute">Recently Played</h3>
+            <button
+              onClick={() => {
+                try { localStorage.removeItem("musicz:history"); } catch {}
+                setRecentlyPlayed([]);
+                window.dispatchEvent(new Event('musicz:history-updated'));
+              }}
+              className="text-xs text-accent hover:underline"
+            >
+              Clear history
+            </button>
+          </div>
+          <div className="space-y-3">
+            {recentlyPlayed.map((t, i) => (
+              <SongCard key={t.track_id + i} track={t} queue={recentlyPlayed} index={i} liked={liked[t.track_id]} onLike={like} />
+            ))}
+          </div>
         </div>
       )}
-      <div className="flex gap-2 mt-3 overflow-x-auto pb-1">{LANGS.map((l) => (
-        <button key={l} onClick={() => pickLang(l)} className={`shrink-0 px-3 py-1 rounded-full text-sm border-2 border-line ${lang === l ? "bg-accent text-white" : "bg-card"}`}>{l}</button>))}</div>
-      <p className="text-xs text-mute mt-2">Tip: try a song plus a language, like "singari telugu", or a film name.</p>
+      {/* Liked songs */}
+      {likedTracks.length > 0 && searchQuery.length === 0 && (
+        <div className="mt-6">
+          <h3 className="text-xs text-mute mb-3">Liked Songs</h3>
+          <div className="space-y-3">
+            {likedTracks.slice(0, 5).map((t, i) => (
+              <SongCard key={t.track_id + '-liked-' + i} track={t} queue={likedTracks} index={i} liked={liked[t.track_id]} onLike={like} />
+            ))}
+          </div>
+        </div>
+      )}
+      {/* Language selector - only shown when search has text */}
+      {searchQuery.length > 0 && (
+        <div className="flex gap-2 mt-3 overflow-x-auto pb-1">{LANGS.map((l) => (
+          <button key={l} onClick={() => pickLang(l)} className={`shrink-0 px-3 py-1 rounded-full text-sm border-2 border-line ${lang === l ? "bg-accent text-white" : "bg-card"}`}>{l}</button>))}</div>
+      )}
+      {searchQuery.length > 0 && <p className="text-xs text-mute mt-2">Tip: try a song plus a language, like "singari telugu", or a film name.</p>}
       <div className="mt-6">
         {!loading && albums.length > 0 && <><h2 className="font-bold mb-2">Albums and films</h2><div className="flex gap-3 overflow-x-auto pb-3 mb-4">{albums.map((a) => <AlbumCard key={a.album_id} album={a} />)}</div></>}
         <div className="space-y-3">
@@ -96,7 +127,7 @@ export default function SearchPage() {
           {!loading && res?.map((t, i) => <SongCard key={t.track_id} track={t} queue={res} index={i} liked={liked[t.track_id]} onLike={like} />)}
           {!loading && error && <p className="text-center text-mute py-16">⚠️ Search is busy right now. Wait a few seconds and try again.</p>}
           {!loading && !error && res && res.length === 0 && albums.length === 0 && <p className="text-center text-mute py-16">🎧 No results. Try another title, film or artist.</p>}
-          {!loading && !error && !res && <p className="text-center text-mute py-16">🔎 Search for a song, film or artist to get started.</p>}
+          {!loading && !error && !res && searchQuery.length === 0 && <p className="text-center text-mute py-16">🔎 Search for a song, film or artist to get started.</p>}
         </div>
       </div>
     </PageFade>
