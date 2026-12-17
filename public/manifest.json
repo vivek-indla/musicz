@@ -4,7 +4,7 @@
   "description": "Music that moves your mood",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#f4efe6",
   "theme_color": "#e2563b",
   "orientation": "portrait-primary",

@@ -31,27 +31,27 @@ export default function LockScreenPlayer() {
 
   // Show/hide player based on track and visibility state
   useEffect(() => {
-    const isHidden = typeof document !== 'undefined' && document.hidden;
-    const shouldShow = p.currentTrack && (isStandaloneRef.current || isHidden);
-
-    if (!shouldShow) {
-      setVisible(false);
-      return;
-    }
-
-    // Auto-hide when paused and in background (lock screen behavior)
-    if (!isStandaloneRef.current || isHidden || p.isPlaying) {
+    // Always show if there's a current track and player is playing
+    if (p.currentTrack && p.isPlaying) {
       setVisible(true);
       return;
     }
 
-    // If playing in standalone mode in background, hide when paused
-    if (!p.isPlaying && !isHidden) {
+    // In standalone mode, hide when paused (even in background)
+    if (isStandaloneRef.current && !p.isPlaying) {
       setVisible(false);
       return;
     }
 
-    setVisible(true);
+    // In normal mode, show when hidden (for lock screen integration)
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (p.currentTrack && isHidden) {
+      setVisible(true);
+      return;
+    }
+
+    // Otherwise hide
+    setVisible(false);
   }, [p.currentTrack, p.isPlaying]);
 
   // Handle visibility change for auto-hide
