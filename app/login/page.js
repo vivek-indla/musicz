@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { validEmail, validPassword, PW_HINT, friendlyAuthError } from "@/lib/validate";
+import { SITE_URL } from "@/lib/config";
 import songs from "@/data/moods.json";
 
 const SUGGESTED = [...new Set(songs.map((s) => s.artist))].slice(0, 18);
@@ -39,6 +40,7 @@ export default function Login() {
 
   const submit = async () => {
     setMsg(""); if (!check()) return; setBusy(true);
+    const siteUrl = SITE_URL;
     const email = f.email.trim();
     try {
       if (mode === "login") {
@@ -46,12 +48,12 @@ export default function Login() {
         if (error) setErrs({ form: friendlyAuthError(error.message) }); else r.push("/");
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email, password: f.pw,
-          options: { data: { display_name: f.name.trim(), favourite_artists: favs }, emailRedirectTo: window.location.origin + "/profile" } });
+          options: { data: { display_name: f.name.trim(), favourite_artists: favs }, emailRedirectTo: siteUrl + "/profile" } });
         if (error) setErrs({ form: friendlyAuthError(error.message) });
         else if (data.session) r.push("/profile");
         else setMsg("Account created. Check your inbox and click the confirmation link, then log in.");
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/profile" });
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: siteUrl + "/reset-password" });
         if (error) setErrs({ form: friendlyAuthError(error.message) }); else setMsg("If that email has an account, a reset link is on its way.");
       }
     } catch { setErrs({ form: "Couldn't reach the server. Check your connection." }); }

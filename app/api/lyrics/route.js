@@ -35,7 +35,9 @@ export async function GET(req) {
     if (!list.length) list = await search({ q: `${title} ${artist}` });
     // If language is specified, prefer results with that language
     if (lang) {
-      list = list.filter((x) => !x.language || x.language.toLowerCase() === lang || (!x.language && lang === "english"));
+      const langMatches = list.filter((x) => x.language && x.language.toLowerCase() === lang);
+      const fallbackMatches = list.filter((x) => !x.language);
+      list = langMatches.length ? langMatches : fallbackMatches;
     }
     const close = (x) => !dur || !x.duration || Math.abs(x.duration - dur) <= 10;
     const pick = list.find((x) => x.syncedLyrics && close(x)) || list.find((x) => x.plainLyrics && close(x)) || list[0];

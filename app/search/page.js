@@ -6,9 +6,17 @@ import SongCard from "@/components/SongCard";
 import AlbumCard from "@/components/AlbumCard";
 import SkeletonCard from "@/components/SkeletonCard";
 import { supabase, getUser } from "@/lib/supabase";
-import { recent } from "@/lib/taste";
 
 const LANGS = ["All", "Telugu", "Hindi", "Tamil", "Kannada", "Malayalam", "Punjabi", "English"];
+
+// Get only history entries from search/history source (not home screen plays)
+function getSearchHistory(n = 20) {
+  try {
+    const h = JSON.parse(localStorage.getItem("musicz:history") || "[]");
+    const seen = new Set();
+    return h.filter((t) => (t.source === 'history' || t.source === undefined) && !seen.has(t.track_id) && seen.add(t.track_id)).slice(0, n);
+  } catch { return []; }
+}
 
 export default function SearchPage() {
   const [res, setRes] = useState(null);
@@ -22,9 +30,9 @@ export default function SearchPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const reqId = useRef(0), qRef = useRef("");
 
-  // Load recently played songs from history
+  // Load recently played songs from history (only those from search source)
   const loadHistory = useCallback(() => {
-    setRecentlyPlayed(recent(20));
+    setRecentlyPlayed(getSearchHistory(20));
   }, []);
 
   useEffect(() => {
@@ -124,7 +132,7 @@ export default function SearchPage() {
         {!loading && albums.length > 0 && <><h2 className="font-bold mb-2">Albums and films</h2><div className="flex gap-3 overflow-x-auto pb-3 mb-4">{albums.map((a) => <AlbumCard key={a.album_id} album={a} />)}</div></>}
         <div className="space-y-3">
           {loading && Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
-          {!loading && res?.map((t, i) => <SongCard key={t.track_id} track={t} queue={res} index={i} liked={liked[t.track_id]} onLike={like} />)}
+          {!loading && res?.map((t, i) => <SongCard key={t.track_id} track={t} queue={res} index={i} liked={liked[t.track_id]} onLike={like} isSearchResult={true} smart={false} />)}
           {!loading && error && <p className="text-center text-mute py-16">⚠️ Search is busy right now. Wait a few seconds and try again.</p>}
           {!loading && !error && res && res.length === 0 && albums.length === 0 && <p className="text-center text-mute py-16">🎧 No results. Try another title, film or artist.</p>}
           {!loading && !error && !res && searchQuery.length === 0 && <p className="text-center text-mute py-16">🔎 Search for a song, film or artist to get started.</p>}

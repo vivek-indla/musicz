@@ -57,13 +57,29 @@ export async function GET(req) {
   ]);
 
   // Filter trending by user's language preferences
-  let trending = trendingRaw;
+  let trending = [];
   if (userLangs.length) {
     trending = filterByLanguage(trendingRaw, userLangs);
+    // Deduplicate by track_id
+    const seen = new Set();
+    trending = trending.filter((t) => {
+      if (seen.has(t.track_id)) return false;
+      seen.add(t.track_id);
+      return true;
+    });
     if (trending.length < 10) {
       // If we don't have enough language-matched trending, add more generic ones
-      trending = [...trending, ...filterByLanguage(trendingRaw.slice(trending.length), userLangs)].slice(0, 20);
+      const moreFiltered = filterByLanguage(trendingRaw.slice(trending.length), userLangs);
+      for (const t of moreFiltered) {
+        if (!seen.has(t.track_id)) {
+          seen.add(t.track_id);
+          trending.push(t);
+        }
+        if (trending.length >= 20) break;
+      }
     }
+  } else {
+    trending = trendingRaw;
   }
   trending = trending.slice(0, 20);
 

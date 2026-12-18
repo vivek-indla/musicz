@@ -6,16 +6,19 @@ import Cover from "./Cover";
 import SongMenu from "./SongMenu";
 import { Play, Heart } from "./icons";
 import { fmt, moodInfo } from "@/lib/moods";
-function SongCard({ track, queue, index = 0, liked, onLike, smart = true, isHistory = false }) {
+function SongCard({ track, queue, index = 0, liked, onLike, smart = true, isHistory = false, isSearchResult = false }) {
   const a = useActions(), curId = useCurrentId();
   const active = curId === track.track_id;
   const m = moodInfo(track.mood_tags);
-  // When queue is provided and we're in history context, play from current position
+  // When queue is provided and we're in history/search results context, play from current position
   // Otherwise, if smart is true, use playSmart for related songs
   const handlePlay = () => {
     if (isHistory && queue && queue.length > 0) {
-      // Play from current position in the history queue
-      a.play(track, queue, index);
+      // Play from current position in the history queue, record with source='history'
+      a.play(track, queue, index, false, { source: 'history' });
+    } else if (isSearchResult && queue && queue.length > 0) {
+      // Play from current position in the search results queue, record with source='history'
+      a.play(track, queue, index, false, { source: 'history' });
     } else if (smart) {
       a.playSmart(track);
     } else {
