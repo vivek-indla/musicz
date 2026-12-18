@@ -83,12 +83,12 @@ export default function Home() {
       {data?.moodSwingsSongs?.length > 0 && (
         <Shelf title="Your Mood Swings">
           {data.moodSwingsSongs.map((t, i) => (
-            <div key={t.track_id || i}>
+            <div key={`${t.track_id}-${i}`} className="flex flex-col">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs text-mute">{t.mood_label}</span>
                 {t.language && <span className="text-xs bg-card px-2 py-0.5 rounded-full">{formatLanguage(t.language)}</span>}
               </div>
-              <TrackTile key={t.track_id || i} track={t} />
+              <TrackTile track={t} />
             </div>
           ))}
         </Shelf>
