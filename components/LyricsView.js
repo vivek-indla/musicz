@@ -1,6 +1,23 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-const parse = (lrc) => lrc.split("\n").map((l) => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m ? { t: +m[1] * 60 + +m[2], text: m[3] } : null; }).filter(Boolean);
+
+// Infer language from genre field (iTunes genre contains language info for Indian films)
+function inferLang(genre) {
+  const g = (genre || "").toLowerCase();
+  if (g.includes("telugu") || g.includes("tollywood") || g.includes("tgt")) return "telugu";
+  if (g.includes("tamil") || g.includes("tamilnadu")) return "tamil";
+  if (g.includes("malayalam") || g.includes("kollywood") || g.includes("mallu")) return "malayalam";
+  if (g.includes("kannada") || g.includes("kannadiga")) return "kannada";
+  if (g.includes("punjabi") || g.includes("punjabi songs")) return "punjabi";
+  if (g.includes("hindi") || g.includes("bollywood") || g.includes("indian pop")) return "hindi";
+  if (g.includes("bengali") || g.includes("bangla")) return "bengali";
+  if (g.includes("marathi")) return "marathi";
+  if (g.includes("gujarati")) return "gujarati";
+  if (g.includes("bhojpuri")) return "bhojpuri";
+  return "english"; // default
+}
+
+const parseLrc = (lrc) => lrc.split("\n").map((l) => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m ? { t: +m[1] * 60 + +m[2], text: m[3] } : null; }).filter(Boolean);
 const MODES = [["english", "English"], ["original", "Original"], ["both", "Both"]];
 
 export default function LyricsView({ track, time }) {
@@ -10,20 +27,37 @@ export default function LyricsView({ track, time }) {
   const [trLoading, setTrLoading] = useState(false);
   const [trErr, setTrErr] = useState(false);
   const [mode, setMode] = useState("english");
+  const [lang, setLang] = useState(null);
   const activeRef = useRef(null);
 
   useEffect(() => { try { const m = localStorage.getItem("musicz:lyricsMode"); if (m) setMode(m); } catch {} }, []);
   const pick = (m) => { setMode(m); try { localStorage.setItem("musicz:lyricsMode", m); } catch {} };
 
+  // Derive language from track lang field or genre
+  useEffect(() => {
+    if (track?.lang) {
+      setLang(track.lang);
+    } else if (track?.genre) {
+      setLang(inferLang(track.genre));
+    } else {
+      setLang(null);
+    }
+  }, [track?.track_id, track?.lang, track?.genre]);
+
   useEffect(() => {
     if (!track) return;
     let live = true; setData(null); setLoading(true);
-    const qs = new URLSearchParams({ title: track.name, artist: (track.artist || "").split(", ")[0], duration: Math.round((track.duration || 0) / 1000) });
+    const qs = new URLSearchParams({
+      title: track.name,
+      artist: (track.artist || "").split(", ")[0],
+      duration: Math.round((track.duration || 0) / 1000),
+      lang: lang || ""
+    });
     fetch("/api/lyrics?" + qs).then((r) => r.json()).then((d) => { if (live) { setData(d); setLoading(false); } }).catch(() => { if (live) { setData({}); setLoading(false); } });
     return () => { live = false; };
-  }, [track?.track_id]);
+  }, [track?.track_id, lang]);
 
-  const lines = useMemo(() => (data?.synced ? parse(data.synced) : []), [data]);
+  const lines = useMemo(() => (data?.synced ? parseLrc(data.synced) : []), [data]);
   const plain = useMemo(() => (!lines.length && data?.plain ? data.plain.split("\n") : []), [data, lines]);
   const texts = lines.length ? lines.map((l) => l.text) : plain;
 

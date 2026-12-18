@@ -31,12 +31,38 @@ function inferLang(genre) {
   return "english"; // default
 }
 
+// Language keywords in video titles that indicate a specific language
+const LANG_KEYWORDS = {
+  telugu: ["telugu", "tollywood", "tgt", "trailer", "teaser", "sillu", "movie", "soundtrack"],
+  tamil: ["tamil", "tamilnadu", "tollywood", "sj", "select", "audio", "song", "single"],
+  malayalam: ["malayalam", "kollywood", "mollywood", "movie", "soundtrack", "audio"],
+  kannada: ["kannada", "kannadiga", "kollywood", "movie", "audio", "song"],
+  punjabi: ["punjabi", "punjabi song", "pd", "movie", "audio", "lyrics"],
+  hindi: ["hindi", "bollywood", "bol", "bhindi", "bhojpuri", "movie", "audio"],
+  english: ["official video", "lyrics", "music video", "song", "single"]
+};
+
+// Check if video title contains language-specific keywords
+function hasLanguageKeyword(videoTitle, lang) {
+  if (!lang || lang === "english") return true; // Skip check for English or no language specified
+  const keywords = LANG_KEYWORDS[lang] || [];
+  const v = videoTitle.toLowerCase();
+  return keywords.some(kw => v.includes(kw));
+}
+
 // does the video that actually loaded look like this song?
-function titleMatches(videoTitle, songName) {
+function titleMatches(videoTitle, songName, expectedLang) {
   const v = nrm(videoTitle), words = new Set(v.split(" "));
   const t = nrm((songName || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s[-–—]\s.*$/, " ")).split(" ").filter((w) => w.length > 1);
   if (!t.length) return true;
-  return t.filter((w) => words.has(w) || (w.length >= 5 && v.includes(w))).length / t.length >= 0.5;
+  const titleMatch = t.filter((w) => words.has(w) || (w.length >= 5 && v.includes(w))).length / t.length >= 0.5;
+
+  // Also verify language matches if expected language is known
+  if (expectedLang && titleMatch) {
+    return hasLanguageKeyword(videoTitle, expectedLang);
+  }
+
+  return titleMatch;
 }
 // Turn a lookup failure into a message that says what is really wrong
 function youtubeProblem(e) {
@@ -84,7 +110,7 @@ export default function PlayerProvider({ children }) {
   const upd = (p) => setS((o) => ({ ...o, ...p }));
   const stateRef = useRef(s); stateRef.current = s;
 
-  const load = useCallback(async (track, queue, idx, arc = false, auto = false) => {
+  const load = useCallback(async (track, queue, idx, arc = false, auto = false, options = {}) => {
     const tok = ++tokRef.current; // the newest pick always wins
     autoRef.current = auto || !!arc; // journeys and automatic changes may skip songs that can't be played
     setS((o) => ({ ...o, prevTrack: o.currentTrack, currentTrack: track, queue, queueIndex: idx, arc, notice: "", finished: 0, loading: true, isPlaying: false })); setTime(0);
@@ -99,13 +125,13 @@ export default function PlayerProvider({ children }) {
     if (!r.id) {
       const problem = youtubeProblem(r.error); // a key / quota / network problem is not the song's fault: stop and say so, don't skip
       if (problem) { upd({ isPlaying: false, loading: false, notice: problem }); return; }
-      if (autoRef.current && idx + 1 < queue.length) { notify(`Skipped "${track.name}" (no playable version found)`); return load(queue[idx + 1], queue, idx + 1, arc, true); }
+      if (autoRef.current && idx + 1 < queue.length) { notify(`Skipped "${track.name}" (no playable version found)`); return load(queue[idx + 1], queue, idx + 1, arc, true, options); }
       upd({ isPlaying: false, loading: false, notice: `Couldn't find a playable version of "${track.name}". Try another song.` }); return;
     }
     altsRef.current = [...(r.alts || [])];
     loadedAt.current = Date.now();
     if (ready.current && typeof yt.current?.loadVideoById === "function") { yt.current.loadVideoById(r.id); yt.current.setVolume?.(stateRef.current.volume); } else pending.current = r.id;
-    recordPlay(track, arc);
+    recordPlay(track, { ...arc, source: options.source, skipHistory: options.skipHistory });
     queue.slice(idx + 1, idx + 2).forEach((t) => resolveId(t).catch(() => {})); // warm up the next songs so changes are instant
   }, []);
 
@@ -115,7 +141,7 @@ export default function PlayerProvider({ children }) {
     return favsRef.current;
   };
   const playSmart = async (track) => {
-    load(track, [track], 0, false); // start right away, then fill the queue in the background
+    load(track, [track], 0, false, false, { source: 'home' }); // start right away, then fill the queue in the background
     upd({ queueLoading: true });
     try {
       const base = await getFavs();
@@ -155,7 +181,7 @@ export default function PlayerProvider({ children }) {
     }
   };
   const setQueue = (queue, arc) => upd(arc === undefined ? { queue } : { queue, arc });
-  const play = (track, queue = [track], idx = 0, arc) => { const c = stateRef.current; load(track, queue, idx, arc === undefined ? (queue === c.queue || queue === c.arc?.journey?.tracks ? c.arc : false) : arc); };
+  const play = (track, queue = [track], idx = 0, arc, options = {}) => { const c = stateRef.current; load(track, queue, idx, arc === undefined ? (queue === c.queue || queue === c.arc?.journey?.tracks ? c.arc : false) : arc, false, options); };
   const jump = (i, auto = false) => { const { queue, arc } = stateRef.current; if (queue[i]) load(queue[i], queue, i, arc, auto); };
   const next = () => jump(stateRef.current.queueIndex + 1, true);
   const prev = () => { const { queueIndex } = stateRef.current; if (queueIndex > 0) jump(queueIndex - 1); };
@@ -203,7 +229,7 @@ export default function PlayerProvider({ children }) {
       if (cancelled || !wrapRef.current) return;
       wrapRef.current.innerHTML = "";
       const el = document.createElement("div"); wrapRef.current.appendChild(el);
-      const looksRight = () => { try { const t = stateRef.current.currentTrack, vd = player.getVideoData?.(); return !t || !vd?.title || titleMatches(vd.title, t.name); } catch { return true; } };
+      const looksRight = () => { try { const t = stateRef.current.currentTrack, vd = player.getVideoData?.(); if (!t || !vd?.title) return true; const lang = t.lang || inferLang(t.genre); return titleMatches(vd.title, t.name, lang); } catch { return true; } };
       const YTState = window.YT?.PlayerState;
       try {
         player = new window.YT.Player(el, { height: "1", width: "1", playerVars: { playsinline: 1, rel: 0 }, events: {
