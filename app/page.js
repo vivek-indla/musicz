@@ -78,10 +78,8 @@ export default function Home() {
         </div>
       )}
       {rec.length > 0 && <Shelf title="Jump back in">{rec.map((t) => <TrackTile key={t.track_id} track={t} />)}</Shelf>}
-      {data?.forYou?.map((row) => <Shelf key={row.artist} title={`Because you like ${row.artist}`}>{row.tracks.map((t) => <TrackTile key={t.track_id} track={t} />)}</Shelf>)}
-      {data?.fromAlbum && <Shelf title={`From ${data.fromAlbum.album?.name || "your last movie"}`}>{data.fromAlbum.tracks.map((t) => <TrackTile key={t.track_id} track={t} />)}</Shelf>}
 
-      {/* Your Mood Swings - songs from the moods you've selected */}
+      {/* Your Mood Swings - songs from the moods you've selected (second row) */}
       {data?.moodSwingsSongs?.length > 0 && (
         <Shelf title="Your Mood Swings">
           {data.moodSwingsSongs.map((t, i) => (
@@ -95,6 +93,9 @@ export default function Home() {
           ))}
         </Shelf>
       )}
+
+      {data?.forYou?.map((row) => <Shelf key={row.artist} title={`Because you like ${row.artist}`}>{row.tracks.map((t) => <TrackTile key={t.track_id} track={t} />)}</Shelf>)}
+      {data?.fromAlbum && <Shelf title={`From ${data.fromAlbum.album?.name || "your last movie"}`}>{data.fromAlbum.tracks.map((t) => <TrackTile key={t.track_id} track={t} />)}</Shelf>}
 
       <Shelf title="Trending today">{data ? trending.map((t) => <TrackTile key={t.track_id} track={t} />) : <Skel />}</Shelf>
       <Shelf title="Popular albums and singles">{data ? data.albums?.map((a) => <AlbumCard key={a.album_id} album={a} />) : <Skel />}</Shelf>
