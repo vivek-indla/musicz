@@ -125,6 +125,23 @@ export async function GET(req) {
     }
   } catch {}
 
+  // If no mood swings from user history, try to show a sample for demo/testing
+  if (moodSwingsSongs.length === 0 && trending.length > 0) {
+    // Create sample mood swings from trending songs with language info
+    // Use Tamil and Telugu trending songs as samples
+    const langSamples = ["tamil", "telugu", "hindi"];
+    for (const lang of langSamples) {
+      const langTrack = trending.filter(t => inferLang(t.genre || "") === lang)[0];
+      if (langTrack && moodSwingsSongs.length < 4) {
+        moodSwingsSongs.push({
+          ...langTrack,
+          mood_label: `Happy → Calm`,
+          language: lang
+        });
+      }
+    }
+  }
+
   return NextResponse.json({
     trending: trending,
     albums: albums.slice(0, 15),
